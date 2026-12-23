@@ -9,8 +9,8 @@ Uso personal. Proyecto en construcción: ver `PLAN.md`.
 | Pieza | Dónde | Estado |
 |---|---|---|
 | Plugin de KOReader | `koreader-plugin/bookbridgegr.koplugin/` | F1 hecha: bifurcación, renombrado, atribución (128/128 pruebas) |
-| Puente | `bridge/` | F2 |
-| Entorno local (Docker Compose) | `docker-compose.yml`, `tools/koreader/` | F0 validada |
+| Puente | `bridge/` | F2 hecha: enlace de cuenta, índice hash, progreso y estado/valoración |
+| Entorno local (Docker Compose) | `docker-compose.yml`, `tools/koreader/` | F0 validada; puente incluido en el perfil `bridge` |
 
 - **Manera B**: el puente habla con la API REST de Grimmory y con sus endpoints kosync nativos. No escribe en la base de datos.
 - El plugin es una bifurcación del plugin de KOReader de [BookOrbit](https://github.com/bookorbit/bookorbit) (AGPL-3.0 con términos adicionales); conserva el aviso «Powered by BookOrbit» que exige su licencia.
@@ -19,11 +19,11 @@ Uso personal. Proyecto en construcción: ver `PLAN.md`.
 
 ```bash
 cp .env.example .env
-docker compose up -d
+docker compose --profile bridge up -d --build
 ```
 
 - Grimmory de pruebas: <http://localhost:6060> (documentación de la API en `/api/docs`).
-- Puente: <http://localhost:8080> (cuando exista `bridge/`).
+- Puente: <http://localhost:8080> (página de enlace de cuenta y estado).
 - KOReader en el navegador: <http://localhost:6080/vnc.html> (requiere `--profile bridge --profile koreader`).
 
 Los libros de prueba van en `libros_pruebas/` (no se versionan). Credenciales de la instancia local y estado detallado: `docs/entorno-local.md`.
@@ -34,10 +34,17 @@ Pruebas del plugin (dentro de la imagen de KOReader):
 pwsh tools/koreader/run-specs.ps1
 ```
 
+Pruebas del puente:
+
+```bash
+python -m unittest discover -s bridge/tests -v
+```
+
 ## Documentación
 
 - `PLAN.md` — plan de implementación, fases y decisiones.
 - `docs/entorno-local.md` — entorno Docker, KOReader local y resultados de la Fase 0.
+- `bridge/README.md` — contrato F2 del puente, enlace de cuenta y reglas.
 - `docs/referencia-plugin-bookorbit.md` — contrato HTTP y arquitectura del plugin original.
 - `docs/inventario-grimmory-3.7.0.md` — API, autenticación y esquema de Grimmory 3.7.0.
 

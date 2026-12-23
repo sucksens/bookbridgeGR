@@ -171,6 +171,7 @@ La documentación interactiva de la API está en `http://localhost:6060/api/docs
 | Biblioteca | id 1, nombre «Pruebas», ruta `/books` (→ `./libros_pruebas`), formatos EPUB y PDF |
 | Libros | 6, escaneados y con metadatos (autores, series, portadas) |
 | Credenciales KOReader | usuario `koreader`, contraseña `koreader_local_pass`, sincronización activada (id 1) |
+| Puente (perfil `bridge`) | contenedor `bookbridgegr-bridge-1` en <http://localhost:8080>, enlazado a `http://grimmory:6060`; página de enlace en `/` |
 
 Para repetir el alta desde cero: `docker compose down -v`, `docker compose up -d` y seguir los pasos de arriba. El estado de la biblioteca y de los libros medidos (progreso, estado, sesiones) queda en los volúmenes con nombre.
 
@@ -226,6 +227,10 @@ Verificado el 2026-12-23:
 | **Las 127 especificaciones del plugin original pasan** dentro de la imagen de KOReader | ejecución en contenedor; `pass=127 fail=0` |
 | Con la bifurcación F1, **128/128 pasan** (`pwsh tools/koreader/run-specs.ps1`) y KOReader carga `bookbridgegr.koplugin` sin `crash.log` | ejecución en contenedor |
 | KOReader busca plugins en `plugins/` y en `<KO_HOME>/plugins/`; no hay build de Windows | fuente de KOReader |
+| **F2**: el puente (`python:3.13-alpine`, 9 pruebas unitarias) se construye y corre por `docker compose --profile bridge up -d --build`; `/healthz` responde y la página `/` enlaza la cuenta | build, arranque y POST `/link` reales |
+| El puente enlazado sirve por HTTP real: `users/auth` (401 con clave mala, 200 con buena), `plugin/version` (`bookStateEditTimes`), `plugin/package` (zip de 690 KB), `match-check` (6/6 libros, `lv-82e27586b551599d`), `syncs/progress` ida y vuelta, `book-states` (estado y valoración; borrado con `ratingCleared`), `plugin/progress` masivo y `plugin/sweeps` | llamadas reales contra el contenedor y Grimmory |
+| El índice hash por rangos (B3) reproduce `current_hash` en los 6 libros y sigue la paginación por cursor de `/books/page` | prueba unitaria y verificación directa |
+| El código del plugin no contiene `bookorbit` fuera de los textos legales (tras `v0.3.1`) | búsqueda en el árbol versionado |
 
 Sin comprobar todavía:
 

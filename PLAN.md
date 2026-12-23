@@ -3,7 +3,7 @@
 > Plugin de KOReader para Grimmory 3.7.0 mediante un puente externo · **manera B (API)**
 > Versión 2 · 2026-12-23 · Uso personal
 >
-> **Estado:** entorno Docker levantado y Fase 0 ejecutada; **Fase 1 (bifurcación y renombrado del plugin) completada** el 2026-12-23 (`v0.3.0`, 128/128 especificaciones). Resultados en `docs/entorno-local.md` §9 y `koreader-plugin/README.md`. Siguiente: F2 (puente `bookbridgeGR`).
+> **Estado:** entorno Docker levantado, **Fase 0**, **Fase 1** (bifurcación y renombrado del plugin, `v0.3.1`, 128/128) y **Fase 2** (puente `bookbridgeGR`: enlace, índice hash, progreso y estado/valoración) completadas el 2026-12-23. Resultados en `docs/entorno-local.md` §9, `koreader-plugin/README.md` y `bridge/README.md`. Siguiente: F3 (estadísticas, subrayados y marcadores).
 
 ## 0. Decisiones tomadas y resumen
 
@@ -169,7 +169,7 @@ Mientras no exista el catálogo, el puente responde a sus rutas con listas vací
 |---|---|
 | `reading` | `READING` |
 | `complete` | `READ` (+ `date_finished`) |
-| `abandoned` | `PAUSED` (**decisión pendiente**, ver §13) |
+| `abandoned` | `PAUSED` (decisión tomada en F2) |
 | catálogo: `unread`, `reading`, `on_hold`, `read`, `skimmed`, `rereading`, `abandoned` | `UNREAD`, `READING`, `PAUSED`, `READ`, `PARTIALLY_READ`, `RE_READING`, `ABANDONED` |
 | catálogo: `want_to_read` | Sin equivalente; Grimmory lo expresa con una estantería (**decisión pendiente**) |
 
@@ -198,8 +198,9 @@ Grimmory no guarda el estado que el protocolo necesita; el puente lo mantiene:
 
 Los subrayados de Grimmory se identifican por un **CFI** (lector web); el plugin envía **xpointers** de crengine. Convertir exige leer el EPUB.
 
-- **Recomendación** (decisión pendiente): escribir el puente en la JVM y reutilizar las clases de Grimmory (`org.booklore.util.koreader.*`, `EpubContentReader`): misma normalización, cero riesgo de divergencia. El puente queda bajo AGPL-3.0, sin problema para uso personal.
-- Alternativa: otra plataforma con reimplementación limpia; +6–8 días y riesgo en casos límite.
+- **Implementación (F2):** el puente está escrito en **Python 3.13, solo biblioteca estándar**; no reutiliza las clases Java de Grimmory.
+- **Progreso:** no necesita conversor propio. El puente reenvía el xpointer al endpoint kosync nativo de Grimmory, que convierte xpointer → CFI al guardar y CFI → xpointer al espejar el progreso del lector web (validado en F2).
+- **Subrayados (F3):** aquí sí hace falta un conversor propio xpointer ↔ CFI (Grimmory no lo expone por API). Opciones: portar `CfiConverter`/`EpubCfiService` a Python o delegar en un pequeño ayudante JVM que use el jar de Grimmory. Decisión en F3; coste estimado +2–4 días si se porta.
 - Acceso al EPUB: el volumen `./libros_pruebas:/books:ro` que ya monta el compose, o descarga por API con caché en disco.
 
 Si la conversión falla para un libro, se responde `positionIncompatible` y ese libro sigue solo con progreso por porcentaje.
@@ -258,15 +259,15 @@ Página web del puente:
 - Login y refresh tienen límite de tasa: nunca reintentar el login en bucle; ante un 429, retroceder.
 - En instancias con login forzado por OIDC, el login por contraseña se rechaza para quien no es administrador: la manera B no puede enlazar la cuenta en ese caso. Si aparece, se documenta como limitación (alternativa: iniciar sesión el administrador y transferir el refresh token).
 
-### 7.3 Índice hash (decisión pendiente)
+### 7.3 Índice hash (decisión tomada: opción B3)
 
-`BookFile` no expone `currentHash`, así que por API no se puede saber a qué libro corresponde un archivo del Kindle. Opciones:
+**Implementado B3 en F2** y validado: el MD5 parcial calculado con peticiones `Range` (0, 1024, 4096, …) coincide con `book_file.current_hash` en los 6 libros de pruebas, sin acceso a la base de datos. El resultado se guarda en el registro del puente con un `libraryVersion` derivado del propio índice. Coste real: unas 6 peticiones por libro (menos en libros pequeños). El índice se refresca cada `BRIDGE_INDEX_TTL` segundos (60 por defecto) y al instante si llega un hash desconocido y el índice tiene más de `BRIDGE_INDEX_REFETCH_MIN` (10 s).
 
-| Opción | Cómo | Coste | Valoración |
-|---|---|---|---|
-| **B1** Lectura mínima de la base de datos | Un único `SELECT` de solo lectura a `book_file` para construir el índice | 1 día | **Recomendada**. Es la columna que el propio sync nativo de Grimmory usa para buscar, así que es estable |
-| **B2** Mejora en Grimmory | Exponer `currentHash` en el DTO `BookFile` (una línea) | Depende del proyecto | La solución limpia a futuro; hasta entonces, B1 |
-| **B3** Sin tocar la base de datos | Calcular el MD5 parcial de cada archivo con 12 peticiones `Range` de 1 KB a `/books/{id}/content` | +3 días; 12 peticiones por archivo, una vez | Para quien no quiera acceso a la base de datos. **Por confirmar** que los rangos por HTTP funcionen como se espera |
+| Opción | Cómo | Estado |
+|---|---|---|
+| B1 Lectura mínima de la base de datos | Un único `SELECT` de solo lectura a `book_file` | Descartada |
+| B2 Mejora en Grimmory | Exponer `currentHash` en el DTO `BookFile` | Petición al proyecto; sigue siendo la solución limpia a futuro |
+| **B3** Sin tocar la base de datos | MD5 parcial por 12 peticiones `Range` de 1 KB a `/books/{id}/content` | **Elegida y en uso** |
 
 No se empareja por título y autor sin verificar el hash: un emparejamiento equivocado adjuntaría el progreso y los subrayados al libro que no es.
 
@@ -393,14 +394,21 @@ Mejoras diminutas que eliminarían partes del puente. El contrato del puente sir
 5. La fecha de modificación de la valoración en el DTO `Book`.
 6. A largo plazo: endpoints `/api/v1/koreader/plugin/*` dentro de Grimmory; el puente dejaría de ser necesario.
 
-## 13. Decisiones pendientes
+## 13. Decisiones tomadas y pendientes
 
-1. **Plataforma del puente:** JVM reutilizando el conversor de Grimmory (recomendado; queda AGPL) u otra con reimplementación limpia (+6–8 días).
-2. **Índice hash:** B1 (lectura de `book_file`, 1 día, recomendado), B3 (rangos HTTP, +3 días) o esperar B2.
-3. **Primer entregable:** solo progreso y estado (F0–F2) o sincronización completa (F0–F3).
-4. **`abandoned` del dispositivo:** ¿`PAUSED` (propuesta) o `ABANDONED`?
-5. **«Quiero leer»:** ¿se asocia a una estantería por nombre, o se oculta?
-6. **Imagen de KOReader:** confirmar en F0 si sirve el AppImage extraído o conviene el `.deb`.
+Tomadas al cerrar F2:
+
+- **Plataforma del puente:** Python 3.13, solo biblioteca estándar (imagen `python:3.13-alpine`).
+- **Índice hash:** B3 (peticiones `Range` por API).
+- **`abandoned` del dispositivo:** `PAUSED` en Grimmory.
+- **Progreso:** vía endpoint kosync nativo de Grimmory, sin conversor propio en F2.
+- **Entorno de KOReader:** imagen Docker validada (AppImage extraído + noVNC).
+
+Pendientes:
+
+1. **Conversor xpointer ↔ CFI para subrayados (F3):** ¿portar a Python o pequeño ayudante JVM con el jar de Grimmory?
+2. **«Quiero leer» (F4):** ¿se asocia a una estantería por nombre, o se oculta?
+3. **Reseñas personales:** Grimmory no las tiene; se responderá `reviewNoteSet: false` en F2/F3.
 
 ## Anexos
 
