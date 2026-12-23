@@ -364,6 +364,14 @@ function MainMenu:addToMainMenu(menu_items)
             UIManager:tickAfterNext(function() self:openSettings(self.catalog_browser) end)
         end,
     })
+    -- Always available, signed in or not: the attribution the license requires.
+    table.insert(items, {
+        id = "legal_notices",
+        text = _("About & legal notices"),
+        callback = function()
+            UIManager:tickAfterNext(function() require("bookbridgegr_text_pages").legal() end)
+        end,
+    })
     menu_items.bookbridgegr = {
         text = _("bookbridgeGR"),
         -- Fallback placement only: bookbridgeGRMenuPin normally pins this entry

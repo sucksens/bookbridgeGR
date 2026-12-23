@@ -95,15 +95,16 @@ local function runTicks()
     while #ticks > 0 do table.remove(ticks, 1)() end
 end
 
--- The file browser's Tools entry: open bookbridgeGR, or its settings.
+-- The file browser's Tools entry: open bookbridgeGR, its settings, and the
+-- about & legal notices (always reachable, signed in or not).
 local plugin, calls = newPlugin()
 local items = menuItems(plugin)
-assertEqual(texts(items.bookbridgegr.sub_item_table), "Open bookbridgeGR|Settings", "the Tools entry is two rows in the file browser")
+assertEqual(texts(items.bookbridgegr.sub_item_table), "Open bookbridgeGR|Settings|About & legal notices", "the Tools entry has the legal notices row")
 assertEqual(items.bookbridgegr.sorting_hint, "tools", "the entry still falls back to the Tools menu")
 
 -- In a book it adds This book.
 local reader = newPlugin({ reader = true })
-assertEqual(texts(menuItems(reader).bookbridgegr.sub_item_table), "Open bookbridgeGR|This book|Settings", "a book adds This book")
+assertEqual(texts(menuItems(reader).bookbridgegr.sub_item_table), "Open bookbridgeGR|This book|Settings|About & legal notices", "a book adds This book")
 
 -- The menu bar tab is a button: never remembered, never a list.
 local tab = items.bookbridgegr_tab

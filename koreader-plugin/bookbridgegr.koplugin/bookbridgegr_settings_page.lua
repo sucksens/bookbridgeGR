@@ -19,6 +19,7 @@ local BoardMetrics = require("bookbridgegr_board_metrics")
 local BoardStore = require("bookbridgegr_board_store")
 local BoardUI = require("bookbridgegr_board_ui")
 local DownloadRoot = require("bookbridgegr_download_root")
+local Legal = require("bookbridgegr_legal")
 local MenuPage = require("bookbridgegr_menu_page")
 local MenuUI = require("bookbridgegr_menu_ui")
 local Shortcut = require("bookbridgegr_shortcut")
@@ -461,6 +462,14 @@ local function aboutBody(page, w, embedded)
     local pill = update and MenuUI.pill(T(_("Update to %1"), update), { h = 36, s = 14, pad_x = 14, action = { kind = "update" } })
         or MenuUI.pill(_("Check for update"), { kind = "outline", h = 36, s = 14, pad_x = 14, action = { kind = "check-update" } })
     local mid_w = iw - pill:getSize().w - px(12)
+    -- Required attribution, visible on this page without opening anything else.
+    local legal_children = {}
+    for index, paragraph in ipairs(Legal.paragraphs()) do
+        if index > 1 then table.insert(legal_children, space(nil, px(6))) end
+        local size = index == 1 and 15 or 13
+        local lines = math.max(1, require("bookbridgegr_text_pages").linesNeeded(paragraph, { s = size, b = index == 1 }, iw))
+        table.insert(legal_children, text(paragraph, { s = size, b = index == 1, col = index == 1 and INK.black or INK.g4, w = iw, lines = lines, data = true }))
+    end
     return {
         embedded and text(_("About & updates"), { s = 18, b = true, w = w }) or false,
         embedded and space(nil, px(12)) or false,
@@ -474,7 +483,10 @@ local function aboutBody(page, w, embedded)
             }),
         }),
         space(nil, px(16)),
+        MenuUI.section(w, _("Legal notices"), MenuUI.card(w, legal_children, { vpad = 12 })),
+        space(nil, px(16)),
         MenuUI.group(w, {
+            MenuUI.row(iw, { icon = "file-text", label = _("About & legal notices"), sub = _("Attribution, license and changes in this fork"), sub_data = true, chevron = true, action = { kind = "legal" } }),
             MenuUI.row(iw, recheckRow(page)),
             MenuUI.row(iw, { icon = "file-text", label = _("Technical details"), sub = _("Everything the sync knows, for bug reports"), chevron = true, action = { kind = "diagnostics" } }),
         }),
@@ -907,6 +919,8 @@ local function onAction(page, action)
         plugin:startPageSync(page, function() page:refresh() end, { full_recheck = true })
     elseif kind == "diagnostics" then
         plugin:showDiagnostics()
+    elseif kind == "legal" then
+        require("bookbridgegr_text_pages").legal()
     elseif kind == "shortcut" then
         local apply = function()
             if not plugin:applyShortcut(action.id or nil) then return end

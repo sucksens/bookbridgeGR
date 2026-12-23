@@ -18,6 +18,7 @@ local BoardMetrics = require("bookbridgegr_board_metrics")
 local BoardUI = require("bookbridgegr_board_ui")
 local DetailData = require("bookbridgegr_detail_data")
 local DialogUI = require("bookbridgegr_dialog_ui")
+local Legal = require("bookbridgegr_legal")
 local MenuPage = require("bookbridgegr_menu_page")
 local MenuUI = require("bookbridgegr_menu_ui")
 
@@ -172,6 +173,39 @@ function TextPages.about(detail, text_)
             return TextBoxWidget:new{
                 text = description,
                 face = BoardMetrics.face(BODY_SIZE, "serif"),
+                width = w,
+                height = per_page * line,
+                virtual_line_num = (page.index - 1) * per_page + 1,
+                fgcolor = INK.black,
+                bgcolor = INK.white,
+            }
+        end,
+    }
+end
+
+-- --------------------------------------------- about & legal notices
+-- The attribution and license notice required by the original project's
+-- license: always reachable from the Tools menu, without signing in.
+function TextPages.legal()
+    local notice = Legal.text()
+    local state = {}
+    return openPage{
+        name = "bookbridgegr_legal",
+        title = _("About & legal notices"),
+        sub = _("bookbridgeGR"),
+        back_label = _("Back"),
+        build_body = function(page, w, body_h)
+            local line = lh(BODY_SIZE)
+            local per_page = math.max(1, math.floor(body_h / line))
+            if not state.total or state.w ~= w then
+                state.w = w
+                state.total = linesNeeded(notice, { s = BODY_SIZE }, w)
+            end
+            page.count = math.max(1, math.ceil(state.total / per_page))
+            if page.index > page.count then page.index = page.count end
+            return TextBoxWidget:new{
+                text = notice,
+                face = BoardMetrics.face(BODY_SIZE),
                 width = w,
                 height = per_page * line,
                 virtual_line_num = (page.index - 1) * per_page + 1,
