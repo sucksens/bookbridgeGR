@@ -239,6 +239,58 @@ class GrimmoryClient:
         if code != 200:
             raise GrimmoryError(code if code else 502, self._message(data, "No se pudo borrar la valoración"), data)
 
+    def create_reading_session(self, payload: dict) -> None:
+        code, data, _ = self.request("POST", "/api/v1/reading-sessions", payload)
+        if code not in (200, 201, 202):
+            raise GrimmoryError(code if code else 502, self._message(data, "No se pudo crear la sesión de lectura"), data)
+
+    # ------------------------------------------- anotaciones y marcadores
+    def _expect(self, code, data, allowed, default):
+        if code not in allowed:
+            raise GrimmoryError(code if code else 502, self._message(data, default), data)
+
+    def list_annotations(self, book_id: int):
+        code, data, _ = self.request("GET", f"/api/v1/annotations/book/{int(book_id)}")
+        self._expect(code, data, (200,), "No se pudieron listar las anotaciones")
+        return data if isinstance(data, list) else []
+
+    def create_annotation(self, body: dict) -> dict:
+        code, data, _ = self.request("POST", "/api/v1/annotations", body)
+        self._expect(code, data, (200, 201), "No se pudo crear la anotación")
+        return data if isinstance(data, dict) else {}
+
+    def update_annotation(self, annotation_id: int, body: dict) -> dict:
+        code, data, _ = self.request("PUT", f"/api/v1/annotations/{int(annotation_id)}", body)
+        self._expect(code, data, (200, 204), "No se pudo actualizar la anotación")
+        return data if isinstance(data, dict) else {}
+
+    def delete_annotation(self, annotation_id: int) -> None:
+        code, data, _ = self.request("DELETE", f"/api/v1/annotations/{int(annotation_id)}")
+        if code == 404:
+            return
+        self._expect(code, data, (200, 204), "No se pudo borrar la anotación")
+
+    def list_bookmarks(self, book_id: int):
+        code, data, _ = self.request("GET", f"/api/v1/bookmarks/book/{int(book_id)}")
+        self._expect(code, data, (200,), "No se pudieron listar los marcadores")
+        return data if isinstance(data, list) else []
+
+    def create_bookmark(self, body: dict) -> dict:
+        code, data, _ = self.request("POST", "/api/v1/bookmarks", body)
+        self._expect(code, data, (200, 201), "No se pudo crear el marcador")
+        return data if isinstance(data, dict) else {}
+
+    def update_bookmark(self, bookmark_id: int, body: dict) -> dict:
+        code, data, _ = self.request("PUT", f"/api/v1/bookmarks/{int(bookmark_id)}", body)
+        self._expect(code, data, (200, 204), "No se pudo actualizar el marcador")
+        return data if isinstance(data, dict) else {}
+
+    def delete_bookmark(self, bookmark_id: int) -> None:
+        code, data, _ = self.request("DELETE", f"/api/v1/bookmarks/{int(bookmark_id)}")
+        if code == 404:
+            return
+        self._expect(code, data, (200, 204), "No se pudo borrar el marcador")
+
     # --------------------------------------------------------- catálogo/hash
     def list_all_books(self):
         books, seen = [], set()

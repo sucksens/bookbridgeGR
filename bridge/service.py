@@ -7,11 +7,15 @@ import io
 import json
 import os
 import re
+import threading
 import time
 import zipfile
 from datetime import datetime, timezone
 
 from .config import SERVER_VERSION, read_plugin_version
+from .epubcfi import (
+    EpubBook, EpubError, cfi_to_xpointers, load_epub_bytes, load_epub_file, xpointer_to_cfi,
+)
 from .grimmory import GrimmoryClient, GrimmoryError, NotLinkedError
 
 HASH_RE = re.compile(r"^[0-9a-fA-F]{32}$")
@@ -30,7 +34,7 @@ GRIM_TO_PLUGIN = {
 PLUGIN_STATUSES = tuple(STATUS_TO_GRIM.keys())
 
 # Capacidades que el puente anuncia ya (F2). Las demás llegarán en F3/F4/F5.
-CAPABILITIES = ["bookStateEditTimes"]
+CAPABILITIES = ["bookStateEditTimes", "sidecarState", "annotationPendingBooks", "bookmarkSync"]
 
 
 class BridgeError(Exception):
@@ -69,6 +73,8 @@ class BridgeService:
         self.config = config
         self.store = store
         self.client = client or GrimmoryClient(store, config)
+        self._stats_lock = threading.Lock()
+        self._epubs = {}
 
     # --------------------------------------------------------------- cuenta
     def status(self) -> dict:
@@ -100,10 +106,12 @@ class BridgeService:
         # El índice depende de la cuenta; el estado conocido se rellena al preguntar.
         self.store.delete_meta("library_version")
         self.store.delete_meta("library_indexed_at")
+        self._epubs.clear()
         return result
 
     def unlink(self) -> None:
         self.client.unlink()
+        self._epubs.clear()
 
     # ----------------------------------------------------------------- auth
     def auth_ok(self, headers) -> bool:
@@ -179,12 +187,16 @@ class BridgeService:
                 if book_id is None or file_id is None:
                     continue
                 digest = self.client.partial_md5_content(book_id)
-                entries.append((digest, int(book_id), int(file_id), primary.get("fileName") or ""))
+                entries.append((
+                    digest, int(book_id), int(file_id),
+                    primary.get("fileName") or "", primary.get("filePath") or "",
+                    str(primary.get("bookType") or "EPUB").upper(),
+                ))
         except NotLinkedError:
             raise BridgeError(503, "No hay cuenta de Grimmory enlazada")
         except GrimmoryError as err:
             raise BridgeError(502, err.message, err.data)
-        payload = "\n".join(sorted(f"{h}|{bid}|{fid}" for h, bid, fid, _ in entries))
+        payload = "\n".join(sorted(f"{h}|{bid}|{fid}" for h, bid, fid, _n, _p, _t in entries))
         version = "lv-" + hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
         self.store.replace_hash_index(entries, version, int(time.time()))
         return version
@@ -227,7 +239,8 @@ class BridgeService:
                     "hash": digest,
                     "bookId": info["book_id"],
                     "bookFileId": info["book_file_id"],
-                    "positionCompatible": True,
+                    "positionCompatible":
+                        str(info.get("book_type") or "EPUB").upper() == "EPUB",
                 })
         return {
             "matches": matches,
@@ -343,6 +356,173 @@ class BridgeService:
             version = self.store.get_meta("library_version")
         self.store.set_meta("last_sweep", json.dumps(payload or {}, ensure_ascii=False))
         return {"libraryVersion": version} if version else {}
+
+    # ---------------------------------------------- estadísticas por página
+    SESSION_GAP_SECONDS = 300   # 5 min de inactividad, como el lector web
+    MIN_SESSION_SECONDS = 30    # las sesiones más cortas se descartan
+
+    @staticmethod
+    def _format_duration(seconds: int) -> str:
+        hours, rem = divmod(int(seconds), 3600)
+        minutes, secs = divmod(rem, 60)
+        if hours:
+            return f"{hours}h {minutes}m {secs}s"
+        if minutes:
+            return f"{minutes}m {secs}s"
+        return f"{secs}s"
+
+    @staticmethod
+    def _page_percent(event: dict):
+        total = event.get("total_pages") or 0
+        page = event.get("page") or 0
+        if total <= 0:
+            return None
+        return round(min(100.0, max(0.0, page / total * 100.0)), 2)
+
+    @staticmethod
+    def _page_location(event: dict) -> str:
+        total = event.get("total_pages") or 0
+        page = event.get("page") or 0
+        return f"page {page} of {total}" if total > 0 else f"page {page}"
+
+    def _build_stats_sessions(self, book_id: int, device_id: str, events) -> None:
+        ordered = sorted(events, key=lambda e: (e["start_time"], e["page"]))
+        groups, current, current_end = [], [], 0
+        for event in ordered:
+            if current and event["start_time"] - current_end > self.SESSION_GAP_SECONDS:
+                groups.append(current)
+                current, current_end = [], 0
+            current.append(event)
+            current_end = max(current_end, event["start_time"] + event["duration_seconds"])
+        if current:
+            groups.append(current)
+
+        for group in groups:
+            duration = sum(e["duration_seconds"] for e in group)
+            if duration < self.MIN_SESSION_SECONDS:
+                self.store.discard_stats_events(book_id, device_id, group)
+                continue
+            start_progress = self._page_percent(group[0])
+            end_progress = self._page_percent(group[-1])
+            fields = {
+                "start_time": group[0]["start_time"],
+                "end_time": max(e["start_time"] + e["duration_seconds"] for e in group),
+                "duration_seconds": duration,
+                "start_progress": start_progress,
+                "end_progress": end_progress,
+                "progress_delta": (
+                    round(end_progress - start_progress, 2)
+                    if start_progress is not None and end_progress is not None else None
+                ),
+                "start_location": self._page_location(group[0]),
+                "end_location": self._page_location(group[-1]),
+            }
+            self.store.create_stats_session(book_id, device_id, group, fields)
+
+    def _session_payload(self, book_id: int, book_type: str, session: dict) -> dict:
+        def iso(epoch):
+            return datetime.fromtimestamp(int(epoch), timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+        payload = {
+            "bookId": book_id,
+            "bookType": book_type,
+            "startTime": iso(session["start_time"]),
+            "endTime": iso(session["end_time"]),
+            "durationSeconds": int(session["duration_seconds"]),
+            "durationFormatted": self._format_duration(session["duration_seconds"]),
+        }
+        for key, source in (
+            ("startProgress", "start_progress"),
+            ("endProgress", "end_progress"),
+            ("progressDelta", "progress_delta"),
+        ):
+            if session.get(source) is not None:
+                payload[key] = session[source]
+        if session.get("start_location"):
+            payload["startLocation"] = str(session["start_location"])[:500]
+        if session.get("end_location"):
+            payload["endLocation"] = str(session["end_location"])[:500]
+        return payload
+
+    def page_stats(self, payload: dict) -> dict:
+        with self._stats_lock:
+            return self._page_stats_locked(payload)
+
+    def _page_stats_locked(self, payload: dict) -> dict:
+        books = payload.get("books")
+        if not isinstance(books, list):
+            raise BridgeError(400, "books debe ser una lista")
+        device_id = str(payload.get("deviceId") or "")
+        results, unmatched = [], []
+        book_types = {}
+
+        for entry in books:
+            if not isinstance(entry, dict):
+                continue
+            digest = entry.get("hash")
+            if not _is_hash(digest):
+                unmatched.append(digest)
+                continue
+            digest = digest.lower()
+            info = self._lookup_book(digest)
+            if not info:
+                unmatched.append(digest)
+                continue
+            book_id = info["book_id"]
+
+            normalized, max_start = [], 0
+            for raw in entry.get("events") or []:
+                if not isinstance(raw, dict):
+                    continue
+                try:
+                    start_time = int(raw.get("startTime"))
+                    page = max(0, int(raw.get("page") or 0))
+                    total_pages = max(0, int(raw.get("totalPages") or 0))
+                    duration = int(raw.get("durationSeconds") or 0)
+                except (TypeError, ValueError):
+                    continue
+                if start_time <= 0:
+                    continue
+                duration = max(0, min(duration, 86400))
+                normalized.append({
+                    "start_time": start_time,
+                    "page": page,
+                    "total_pages": total_pages,
+                    "duration_seconds": duration,
+                })
+                max_start = max(max_start, start_time)
+
+            self.store.record_stats_events(book_id, device_id, normalized)
+            unassigned = self.store.unassigned_stats_events(book_id, device_id)
+            if unassigned:
+                self._build_stats_sessions(book_id, device_id, unassigned)
+
+            pending = self.store.unposted_stats_sessions(book_id)
+            if pending:
+                if book_id not in book_types:
+                    try:
+                        book = self.client.get_book(book_id)
+                    except NotLinkedError:
+                        raise BridgeError(503, "No hay cuenta de Grimmory enlazada")
+                    except GrimmoryError as err:
+                        raise BridgeError(502, err.message, err.data)
+                    book_types[book_id] = (book.get("primaryFile") or {}).get("bookType") or "EPUB"
+                for session in pending:
+                    body = self._session_payload(book_id, book_types[book_id], session)
+                    try:
+                        self.client.create_reading_session(body)
+                    except NotLinkedError:
+                        raise BridgeError(503, "No hay cuenta de Grimmory enlazada")
+                    except GrimmoryError as err:
+                        raise BridgeError(502, err.message, err.data)
+                    self.store.mark_stats_session_posted(session["id"])
+
+            result = {"hash": digest}
+            if max_start:
+                result["watermark"] = max_start
+            results.append(result)
+
+        return {"results": results, "unmatched": unmatched}
 
     # ------------------------------------------------------- estado/valoración
     def _snapshot_state(self, book_id: int) -> dict:
@@ -499,3 +679,797 @@ class BridgeService:
             results.append(result)
 
         return {"results": results, "unmatched": unmatched}
+
+    # -------------------------------------- subrayados y marcadores (F3)
+    STYLE_TO_DRAWER = {"highlight": "lighten", "underline": "underscore",
+                       "strikethrough": "strikeout", "squiggly": "underscore"}
+    DRAWER_TO_STYLE = {"lighten": "highlight", "underscore": "underline",
+                       "strikeout": "strikethrough", "invert": "highlight"}
+    HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+    DEVICE_DATETIME_RE = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$")
+    MAX_ANNOTATION_TEXT = 5000
+    MAX_ANNOTATION_NOTE = 5000
+    MAX_ANNOTATION_CHAPTER = 500
+    MAX_BOOKMARK_TITLE = 255
+
+    @staticmethod
+    def _note_key(datetime_value: str, pos0: str) -> str:
+        return hashlib.md5(f"{datetime_value}|{pos0}".encode("utf-8")).hexdigest()
+
+    @classmethod
+    def _normalize_color(cls, value) -> str:
+        text = str(value or "").strip()
+        return text.upper() if cls.HEX_COLOR_RE.match(text) else "#FFFF00"
+
+    @staticmethod
+    def _datetime_from_grimmory(value) -> str:
+        text = str(value or "").replace("T", " ")
+        if len(text) >= 19 and text[4] == "-" and text[7] == "-" and text[13] == ":":
+            return text[:19]
+        return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+
+    @classmethod
+    def _annotation_fields_from_server(cls, ann: dict) -> dict:
+        style = str(ann.get("style") or "highlight").lower()
+        return {
+            "drawer": cls.STYLE_TO_DRAWER.get(style, "lighten"),
+            "color": cls._normalize_color(ann.get("color")),
+            "text": str(ann.get("text") or ""),
+            "note": str(ann.get("note") or ""),
+            "chapter": str(ann.get("chapterTitle") or ""),
+        }
+
+    @staticmethod
+    def _annotation_sig(rec: dict) -> str:
+        parts = [str(rec.get(k) or "") for k in
+                 ("datetime", "pos0", "pos1", "drawer", "text", "note", "chapter")]
+        parts.append(BridgeService._normalize_color(rec.get("color")))
+        raw = json.dumps(parts, ensure_ascii=False)
+        return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:32]
+
+    @staticmethod
+    def _bookmark_sig(rec: dict) -> str:
+        parts = [str(rec.get(k) or "") for k in ("datetime", "pos0", "title")]
+        raw = json.dumps(parts, ensure_ascii=False)
+        return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:32]
+
+    def _book_epub(self, info: dict) -> EpubBook:
+        book_id = info["book_id"]
+        file_path = info.get("file_path") or ""
+        candidates = [file_path, os.path.join("/books", info.get("file_name") or "")]
+        path = next((p for p in candidates if p and os.path.isfile(p)), None)
+        stamp = (path, os.path.getmtime(path)) if path else ("download", book_id)
+        cached = self._epubs.get(book_id)
+        if cached and cached[0] == stamp:
+            return cached[1]
+        try:
+            if path:
+                book = load_epub_file(path)
+            else:
+                code, data, _ = self.client.request("GET", f"/api/v1/books/{book_id}/content", raw=True)
+                if code != 200 or not isinstance(data, (bytes, bytearray)):
+                    raise EpubError(f"No se pudo descargar el EPUB del libro {book_id} (HTTP {code})")
+                book = load_epub_bytes(bytes(data))
+        except EpubError as err:
+            raise BridgeError(422, str(err))
+        except NotLinkedError:
+            raise BridgeError(503, "No hay cuenta de Grimmory enlazada")
+        except GrimmoryError as err:
+            raise BridgeError(502, err.message, err.data)
+        if len(self._epubs) > 8:
+            self._epubs.clear()
+        self._epubs[book_id] = (stamp, book)
+        return book
+
+    def _book_primary(self, book_id: int) -> dict:
+        try:
+            book = self.client.get_book(book_id)
+        except NotLinkedError:
+            raise BridgeError(503, "No hay cuenta de Grimmory enlazada")
+        except GrimmoryError as err:
+            raise BridgeError(502, err.message, err.data)
+        return book.get("primaryFile") or {}
+
+    def _epub_for_note(self, info: dict):
+        primary = self._book_primary(info["book_id"])
+        book_type = primary.get("bookType") or info.get("book_type") or "EPUB"
+        if str(book_type).upper() != "EPUB":
+            return None
+        merged = dict(info)
+        if primary.get("filePath"):
+            merged["file_path"] = primary["filePath"]
+        try:
+            return self._book_epub(merged)
+        except BridgeError as err:
+            if err.status == 422:
+                return None
+            raise
+
+    def _client_call(self, fn, *args):
+        try:
+            return fn(*args)
+        except NotLinkedError:
+            raise BridgeError(503, "No hay cuenta de Grimmory enlazada")
+        except GrimmoryError as err:
+            raise BridgeError(502, err.message, err.data)
+
+    # ------------------------------------------------------- anotaciones
+    def annotations_exchange(self, payload: dict) -> dict:
+        books = payload.get("books")
+        if not isinstance(books, list):
+            raise BridgeError(400, "books debe ser una lista")
+        results, unmatched, incompatible = [], [], []
+        for entry in books:
+            if not isinstance(entry, dict):
+                continue
+            digest = entry.get("hash")
+            if not _is_hash(digest):
+                unmatched.append(digest)
+                continue
+            digest = digest.lower()
+            info = self._lookup_book(digest)
+            if not info:
+                unmatched.append(digest)
+                continue
+            epub = self._epub_for_note(info)
+            if epub is None:
+                incompatible.append(digest)
+                continue
+            try:
+                results.append(self._annotation_book(digest, info["book_id"], epub, entry))
+            except EpubError:
+                incompatible.append(digest)
+        return {"results": results, "unmatched": unmatched, "positionIncompatible": incompatible}
+
+    @staticmethod
+    def _annotation_entry(rec: dict) -> dict:
+        entry = {
+            "serverId": int(rec["server_id"]),
+            "datetime": rec["datetime"],
+            "drawer": rec["drawer"],
+            "color": rec["color"],
+            "text": rec["text"],
+            "posFormat": "xpointer",
+            "pos0": rec["pos0"],
+            "pos1": rec.get("pos1") or rec["pos0"],
+        }
+        if rec.get("note"):
+            entry["note"] = rec["note"]
+        if rec.get("chapter"):
+            entry["chapter"] = rec["chapter"]
+        return entry
+
+    def _annotation_book(self, digest: str, book_id: int, epub: EpubBook, entry: dict) -> dict:
+        for change in entry.get("changes") or []:
+            if isinstance(change, dict):
+                self._apply_annotation_upload(book_id, epub, change)
+
+        keys = entry.get("keys") if isinstance(entry.get("keys"), list) else []
+        keys_complete = entry.get("keysComplete") is True
+        sidecar_state = entry.get("sidecarState")
+        if keys_complete and sidecar_state != "new":
+            key_set = {str(k.get("k")) for k in keys if isinstance(k, dict) and k.get("k")}
+            for link in self.store.links(book_id, "annotation"):
+                deleted = link.get("deleted") or 0
+                if deleted == 2 or link["device_key"] in key_set:
+                    continue
+                if deleted == 1:
+                    link["deleted"] = 2
+                    link["acked_sig"] = None
+                    link["pending_sig"] = None
+                    self.store.save_link(link)
+                elif link.get("acked_sig") is not None:
+                    if link.get("server_id"):
+                        self._client_call(self.client.delete_annotation, int(link["server_id"]))
+                    link["deleted"] = 2
+                    link["acked_sig"] = None
+                    link["pending_sig"] = None
+                    self.store.save_link(link)
+
+        to_apply = self._annotation_pull(book_id, epub)
+        return {"hash": digest, "toApply": to_apply, "more": False}
+
+    def _apply_annotation_upload(self, book_id: int, epub: EpubBook, change: dict) -> None:
+        if (change.get("posFormat") or "xpointer") != "xpointer":
+            return
+        datetime_value = str(change.get("datetime") or "").strip()
+        pos0 = str(change.get("pos0") or "").strip()
+        pos1 = str(change.get("pos1") or "").strip() or pos0
+        if not datetime_value or not pos0:
+            return
+        key = self._note_key(datetime_value, pos0)
+        link = self.store.get_link(book_id, "annotation", key)
+        if link and (link.get("deleted") or 0) == 2:
+            return  # túmulo: un borrado ya confirmado no resucita
+        try:
+            cfi = xpointer_to_cfi(epub, pos0, pos1 if pos1 != pos0 else None)
+        except EpubError:
+            return
+        drawer_in = str(change.get("drawer") or "lighten").lower()
+        style = self.DRAWER_TO_STYLE.get(drawer_in, "highlight")
+        drawer = self.STYLE_TO_DRAWER[style]
+        color = self._normalize_color(change.get("color"))
+        text = str(change.get("text") or "")[:self.MAX_ANNOTATION_TEXT]
+        if not text.strip():
+            return
+        raw_note = change.get("note")
+        note = str(raw_note)[:self.MAX_ANNOTATION_NOTE] if raw_note is not None else None
+        raw_chapter = change.get("chapter")
+        chapter = str(raw_chapter)[:self.MAX_ANNOTATION_CHAPTER] if raw_chapter else None
+
+        active = link if link and (link.get("deleted") or 0) == 0 and link.get("server_id") else None
+        server_id = int(active["server_id"]) if active else None
+        stored_chapter = chapter or ""
+        if server_id:
+            # Grimmory solo permite cambiar color, estilo y nota por PUT; el
+            # capítulo se queda con el que guardó la primera vez.
+            stored_chapter = active.get("chapter") or ""
+            same_pos = (active.get("pos0") == pos0 and (active.get("pos1") or "") == pos1
+                        and (active.get("text") or "") == text)
+            if same_pos:
+                active_style = self.DRAWER_TO_STYLE.get(
+                    str(active.get("drawer") or "lighten"), "highlight")
+                unchanged = (self._normalize_color(active.get("color")) == color
+                             and active_style == style
+                             and (active.get("note") or "") == (note or ""))
+                if unchanged:
+                    pass
+                else:
+                    body = {"color": color, "style": style, "note": note or ""}
+                    try:
+                        updated = self.client.update_annotation(server_id, body)
+                    except NotLinkedError:
+                        raise BridgeError(503, "No hay cuenta de Grimmory enlazada")
+                    except GrimmoryError as err:
+                        if err.status == 404:
+                            server_id = None
+                        else:
+                            raise BridgeError(502, err.message, err.data)
+                    if server_id is not None and isinstance(updated, dict) and updated:
+                        color = self._normalize_color(updated.get("color") or color)
+                        style = str(updated.get("style") or style).lower()
+                        drawer = self.STYLE_TO_DRAWER.get(style, "lighten")
+            else:
+                self._client_call(self.client.delete_annotation, server_id)
+                server_id = None
+        if not server_id:
+            body = {"bookId": book_id, "cfi": cfi, "text": text, "color": color, "style": style}
+            if note:
+                body["note"] = note
+            if chapter:
+                body["chapterTitle"] = chapter
+            try:
+                created = self.client.create_annotation(body)
+            except NotLinkedError:
+                raise BridgeError(503, "No hay cuenta de Grimmory enlazada")
+            except GrimmoryError as err:
+                if err.status != 409:
+                    raise BridgeError(502, err.message, err.data)
+                # CFI duplicado: se reemplaza la anotación anterior por esta.
+                listing = self._client_call(self.client.list_annotations, book_id)
+                existing = next((a for a in listing
+                                 if isinstance(a, dict) and a.get("cfi") == cfi), None)
+                if not existing or existing.get("id") is None:
+                    raise BridgeError(502, err.message, err.data)
+                old_sid = int(existing["id"])
+                old_link = self.store.get_link_by_server(book_id, "annotation", old_sid)
+                if old_link:
+                    old_link["deleted"] = 2
+                    old_link["acked_sig"] = None
+                    old_link["pending_sig"] = None
+                    self.store.save_link(old_link)
+                self._client_call(self.client.delete_annotation, old_sid)
+                created = self._client_call(self.client.create_annotation, body)
+            sid = created.get("id") if isinstance(created, dict) else None
+            if sid is None:
+                raise BridgeError(502, "Grimmory no devolvió el id de la anotación")
+            server_id = int(sid)
+            if isinstance(created, dict):
+                text = str(created.get("text") or text)
+                color = self._normalize_color(created.get("color") or color)
+                style = str(created.get("style") or style).lower()
+                drawer = self.STYLE_TO_DRAWER.get(style, "lighten")
+                stored_chapter = str(created.get("chapterTitle") or chapter or "")
+                if created.get("note") is not None:
+                    note = str(created.get("note"))
+
+        rec = {
+            "book_id": book_id, "kind": "annotation", "device_key": key,
+            "server_id": server_id, "cfi": cfi, "pos0": pos0, "pos1": pos1,
+            "datetime": datetime_value, "drawer": drawer, "color": color, "text": text,
+            "note": note, "chapter": stored_chapter, "title": None, "deleted": 0,
+        }
+        sig = self._annotation_sig(rec)
+        rec["acked_sig"] = sig   # el dispositivo ya tiene este cambio: es su subida
+        rec["pending_sig"] = None
+        self.store.save_link(rec)
+
+    def _annotation_pull(self, book_id: int, epub: EpubBook) -> dict:
+        server = self._client_call(self.client.list_annotations, book_id)
+        links = self.store.links(book_id, "annotation")
+        by_server = {int(l["server_id"]): l for l in links
+                     if l.get("server_id") is not None and (l.get("deleted") or 0) != 2}
+        alive = set()
+        adds, edits, deletes = [], [], []
+
+        for ann in server:
+            if not isinstance(ann, dict):
+                continue
+            sid = ann.get("id")
+            cfi = ann.get("cfi")
+            if sid is None or not cfi:
+                continue
+            sid = int(sid)
+            alive.add(sid)
+            fields = self._annotation_fields_from_server(ann)
+            link = by_server.get(sid)
+            if link:
+                rec = dict(link)
+                rec.update(fields)
+                rec["server_id"] = sid
+                rec["cfi"] = cfi
+                rec["deleted"] = 0
+            else:
+                try:
+                    pos0, pos1 = cfi_to_xpointers(epub, cfi)
+                except EpubError:
+                    continue
+                datetime_value = self._datetime_from_grimmory(ann.get("createdAt"))
+                rec = {
+                    "book_id": book_id, "kind": "annotation",
+                    "device_key": self._note_key(datetime_value, pos0),
+                    "server_id": sid, "cfi": cfi, "pos0": pos0, "pos1": pos1,
+                    "datetime": datetime_value, **fields, "title": None,
+                    "deleted": 0, "acked_sig": None, "pending_sig": None,
+                }
+            sig = self._annotation_sig(rec)
+            old_acked = link.get("acked_sig") if link else None
+            if link is None:
+                rec["pending_sig"] = sig
+                self.store.save_link(rec)
+                adds.append(self._annotation_entry(rec))
+                continue
+            if old_acked == sig:
+                if (link.get("deleted") or 0) == 1:
+                    self.store.save_link(rec)
+                continue
+            if old_acked is None:
+                adds.append(self._annotation_entry(rec))
+            else:
+                edits.append(self._annotation_entry(rec))
+            rec["acked_sig"] = old_acked
+            rec["pending_sig"] = sig
+            self.store.save_link(rec)
+
+        for link in self.store.links(book_id, "annotation"):
+            deleted = link.get("deleted") or 0
+            if deleted == 2:
+                continue
+            sid = link.get("server_id")
+            if sid is not None and int(sid) in alive:
+                continue
+            if link.get("acked_sig") is None:
+                # Nunca se confirmó en el dispositivo: no hay nada que borrar allí.
+                self.store.delete_link(book_id, "annotation", link["device_key"])
+                continue
+            deletes.append({
+                "serverId": int(sid) if sid is not None else None,
+                "datetime": link.get("datetime"),
+                "text": link.get("text"),
+                "pos0": link.get("pos0"),
+                "pos1": link.get("pos1"),
+            })
+            if sid is not None:
+                link["deleted"] = 1
+                link["pending_sig"] = None
+                self.store.save_link(link)
+            else:
+                self.store.delete_link(book_id, "annotation", link["device_key"])
+
+        return {"add": adds, "edit": edits, "delete": deletes}
+
+    def annotations_ack(self, payload: dict) -> dict:
+        for entry in payload.get("books") or []:
+            if not isinstance(entry, dict):
+                continue
+            digest = entry.get("hash")
+            if not _is_hash(digest):
+                continue
+            info = self.store.lookup_hashes([digest.lower()]).get(digest.lower())
+            if not info:
+                continue
+            book_id = info["book_id"]
+            for item in entry.get("applied") or []:
+                if not isinstance(item, dict) or item.get("serverId") is None:
+                    continue
+                link = self.store.get_link_by_server(book_id, "annotation", int(item["serverId"]))
+                if not link or (link.get("deleted") or 0) == 2:
+                    continue
+                if item.get("status") != "applied" or item.get("verified") is not True:
+                    # Un sidecar cerrado aplica sin verificar: se reenvía al abrir.
+                    continue
+                new_link = dict(link)
+                pos0 = item.get("pos0")
+                pos1 = item.get("pos1")
+                if isinstance(pos0, str) and pos0.strip():
+                    new_link["pos0"] = pos0.strip()
+                    new_link["pos1"] = (pos1.strip() if isinstance(pos1, str) and pos1.strip()
+                                        else new_link["pos0"])
+                new_link["device_key"] = self._note_key(new_link["datetime"], new_link["pos0"])
+                new_link["acked_sig"] = self._annotation_sig(new_link)
+                new_link["pending_sig"] = None
+                new_link["deleted"] = 0
+                old_key = link["device_key"]
+                if new_link["device_key"] != old_key:
+                    self.store.delete_link(book_id, "annotation", old_key)
+                self.store.save_link(new_link)
+            for item in entry.get("deleted") or []:
+                if not isinstance(item, dict) or item.get("serverId") is None:
+                    continue
+                link = self.store.get_link_by_server(book_id, "annotation", int(item["serverId"]))
+                if link and item.get("status") == "applied":
+                    link["deleted"] = 2
+                    link["acked_sig"] = None
+                    link["pending_sig"] = None
+                    self.store.save_link(link)
+        return {"ok": True}
+
+    # --------------------------------------------------- pendientes (barrido)
+    def _annotation_has_pending(self, book_id: int) -> bool:
+        active_by_server = {}
+        for link in self.store.links(book_id, "annotation"):
+            deleted = link.get("deleted") or 0
+            if deleted == 2:
+                continue
+            if deleted == 1 or link.get("acked_sig") is None:
+                return True
+            if link.get("server_id") is not None:
+                active_by_server[int(link["server_id"])] = link
+        server = self.client.list_annotations(book_id)
+        alive = set()
+        for ann in server:
+            if not isinstance(ann, dict) or ann.get("id") is None:
+                continue
+            sid = int(ann["id"])
+            alive.add(sid)
+            link = active_by_server.get(sid)
+            if link is None:
+                return True
+            rec = dict(link)
+            rec.update(self._annotation_fields_from_server(ann))
+            if self._annotation_sig(rec) != link.get("acked_sig"):
+                return True
+        return any(sid not in alive for sid in active_by_server)
+
+    def _bookmark_has_pending(self, book_id: int) -> bool:
+        active_by_server = {}
+        for link in self.store.links(book_id, "bookmark"):
+            deleted = link.get("deleted") or 0
+            if deleted == 2:
+                continue
+            if deleted == 1 or link.get("acked_sig") is None:
+                return True
+            if link.get("server_id") is not None:
+                active_by_server[int(link["server_id"])] = link
+        server = self.client.list_bookmarks(book_id)
+        alive = set()
+        for bm in server:
+            if not isinstance(bm, dict) or bm.get("id") is None:
+                continue
+            sid = int(bm["id"])
+            alive.add(sid)
+            link = active_by_server.get(sid)
+            if link is None:
+                return True
+            rec = dict(link)
+            rec["title"] = str(bm.get("title") or "")[:self.MAX_BOOKMARK_TITLE]
+            if self._bookmark_sig(rec) != link.get("acked_sig"):
+                return True
+        return any(sid not in alive for sid in active_by_server)
+
+    def annotations_pending(self, payload: dict) -> dict:
+        hashes = []
+        for value in payload.get("hashes") or []:
+            if _is_hash(value):
+                low = value.lower()
+                if low not in hashes:
+                    hashes.append(low)
+        if not hashes:
+            return {"pending": []}
+        self.ensure_index()
+        found = self.store.lookup_hashes(hashes)
+        pending = []
+        for digest in hashes:
+            info = found.get(digest)
+            if not info:
+                continue
+            if str(info.get("book_type") or "EPUB").upper() != "EPUB":
+                continue
+            try:
+                if self._annotation_has_pending(info["book_id"]) \
+                        or self._bookmark_has_pending(info["book_id"]):
+                    pending.append(digest)
+            except NotLinkedError:
+                raise BridgeError(503, "No hay cuenta de Grimmory enlazada")
+            except GrimmoryError as err:
+                if err.status in (401, 403):
+                    raise BridgeError(502, err.message, err.data)
+                continue
+        return {"pending": pending}
+
+    # -------------------------------------------------------- marcadores
+    def bookmarks_exchange(self, payload: dict) -> dict:
+        books = payload.get("books")
+        if not isinstance(books, list):
+            raise BridgeError(400, "books debe ser una lista")
+        results, unmatched, incompatible = [], [], []
+        for entry in books:
+            if not isinstance(entry, dict):
+                continue
+            digest = entry.get("hash")
+            if not _is_hash(digest):
+                unmatched.append(digest)
+                continue
+            digest = digest.lower()
+            info = self._lookup_book(digest)
+            if not info:
+                unmatched.append(digest)
+                continue
+            epub = self._epub_for_note(info)
+            if epub is None:
+                incompatible.append(digest)
+                continue
+            try:
+                results.append(self._bookmark_book(digest, info["book_id"], epub, entry))
+            except EpubError:
+                incompatible.append(digest)
+        return {"results": results, "unmatched": unmatched, "positionIncompatible": incompatible}
+
+    @classmethod
+    def _bookmark_title(cls, change: dict) -> str:
+        note = str(change.get("note") or "").strip()
+        chapter = str(change.get("chapter") or "").strip()
+        title = note or chapter
+        if not title:
+            pageno = change.get("pageno")
+            if isinstance(pageno, (int, float)) and not isinstance(pageno, bool):
+                title = f"page {int(pageno)}"
+            else:
+                title = "bookmark"
+        return title[:cls.MAX_BOOKMARK_TITLE]
+
+    def _bookmark_book(self, digest: str, book_id: int, epub: EpubBook, entry: dict) -> dict:
+        for change in entry.get("changes") or []:
+            if isinstance(change, dict):
+                self._apply_bookmark_upload(book_id, epub, change)
+        keys = entry.get("keys") if isinstance(entry.get("keys"), list) else []
+        keys_complete = entry.get("keysComplete") is True
+        sidecar_state = entry.get("sidecarState")
+        if keys_complete and sidecar_state != "new":
+            key_set = {str(k.get("k")) for k in keys if isinstance(k, dict) and k.get("k")}
+            for link in self.store.links(book_id, "bookmark"):
+                deleted = link.get("deleted") or 0
+                if deleted == 2 or link["device_key"] in key_set:
+                    continue
+                if deleted == 1:
+                    link["deleted"] = 2
+                    link["acked_sig"] = None
+                    link["pending_sig"] = None
+                    self.store.save_link(link)
+                elif link.get("acked_sig") is not None:
+                    if link.get("server_id"):
+                        self._client_call(self.client.delete_bookmark, int(link["server_id"]))
+                    link["deleted"] = 2
+                    link["acked_sig"] = None
+                    link["pending_sig"] = None
+                    self.store.save_link(link)
+        to_apply = self._bookmark_pull(book_id, epub)
+        return {"hash": digest, "toApply": to_apply, "more": False}
+
+    def _apply_bookmark_upload(self, book_id: int, epub: EpubBook, change: dict) -> None:
+        datetime_value = str(change.get("datetime") or "").strip()
+        pos = str(change.get("pos") or "").strip()
+        if not datetime_value or not pos:
+            return
+        key = self._note_key(datetime_value, pos)
+        link = self.store.get_link(book_id, "bookmark", key)
+        if link and (link.get("deleted") or 0) == 2:
+            return
+        try:
+            cfi = xpointer_to_cfi(epub, pos)
+        except EpubError:
+            return
+        title = self._bookmark_title(change)
+        active = link if link and (link.get("deleted") or 0) == 0 and link.get("server_id") else None
+        server_id = int(active["server_id"]) if active else None
+        if server_id:
+            if active.get("pos0") == pos:
+                if (active.get("title") or "") != title:
+                    try:
+                        updated = self.client.update_bookmark(server_id, {"title": title})
+                    except NotLinkedError:
+                        raise BridgeError(503, "No hay cuenta de Grimmory enlazada")
+                    except GrimmoryError as err:
+                        if err.status == 404:
+                            server_id = None
+                        elif err.status == 409:
+                            raise BridgeError(502, err.message, err.data)
+                        else:
+                            raise BridgeError(502, err.message, err.data)
+                    if server_id is not None and isinstance(updated, dict) and updated:
+                        title = str(updated.get("title") or title)[:self.MAX_BOOKMARK_TITLE]
+            else:
+                self._client_call(self.client.delete_bookmark, server_id)
+                server_id = None
+        if not server_id:
+            body = {"bookId": book_id, "cfi": cfi, "title": title}
+            try:
+                created = self.client.create_bookmark(body)
+            except NotLinkedError:
+                raise BridgeError(503, "No hay cuenta de Grimmory enlazada")
+            except GrimmoryError as err:
+                if err.status != 409:
+                    raise BridgeError(502, err.message, err.data)
+                listing = self._client_call(self.client.list_bookmarks, book_id)
+                existing = next((b for b in listing
+                                 if isinstance(b, dict) and b.get("cfi") == cfi), None)
+                if not existing or existing.get("id") is None:
+                    raise BridgeError(502, err.message, err.data)
+                old_sid = int(existing["id"])
+                old_link = self.store.get_link_by_server(book_id, "bookmark", old_sid)
+                if old_link:
+                    old_link["deleted"] = 2
+                    old_link["acked_sig"] = None
+                    old_link["pending_sig"] = None
+                    self.store.save_link(old_link)
+                self._client_call(self.client.delete_bookmark, old_sid)
+                created = self._client_call(self.client.create_bookmark, body)
+            sid = created.get("id") if isinstance(created, dict) else None
+            if sid is None:
+                raise BridgeError(502, "Grimmory no devolvió el id del marcador")
+            server_id = int(sid)
+            if isinstance(created, dict) and created.get("title") is not None:
+                title = str(created.get("title"))[:self.MAX_BOOKMARK_TITLE]
+        rec = {
+            "book_id": book_id, "kind": "bookmark", "device_key": key,
+            "server_id": server_id, "cfi": cfi, "pos0": pos, "pos1": pos,
+            "datetime": datetime_value, "drawer": None, "color": None, "text": None,
+            "note": str(change.get("note"))[:self.MAX_BOOKMARK_TITLE * 2]
+                    if change.get("note") is not None else None,
+            "chapter": str(change.get("chapter"))[:self.MAX_ANNOTATION_CHAPTER]
+                    if change.get("chapter") else None,
+            "title": title, "deleted": 0,
+        }
+        sig = self._bookmark_sig(rec)
+        rec["acked_sig"] = sig
+        rec["pending_sig"] = None
+        self.store.save_link(rec)
+
+    def _bookmark_pull(self, book_id: int, epub: EpubBook) -> dict:
+        server = self._client_call(self.client.list_bookmarks, book_id)
+        links = self.store.links(book_id, "bookmark")
+        by_server = {int(l["server_id"]): l for l in links
+                     if l.get("server_id") is not None and (l.get("deleted") or 0) != 2}
+        alive = set()
+        adds, deletes = [], []
+
+        for bm in server:
+            if not isinstance(bm, dict):
+                continue
+            sid = bm.get("id")
+            cfi = bm.get("cfi")
+            if sid is None or not cfi:
+                continue
+            sid = int(sid)
+            alive.add(sid)
+            title = str(bm.get("title") or "")[:self.MAX_BOOKMARK_TITLE]
+            link = by_server.get(sid)
+            if link:
+                rec = dict(link)
+                rec["title"] = title
+                rec["cfi"] = cfi
+                rec["server_id"] = sid
+                rec["deleted"] = 0
+            else:
+                try:
+                    pos, _ = cfi_to_xpointers(epub, cfi)
+                except EpubError:
+                    continue
+                datetime_value = self._datetime_from_grimmory(bm.get("createdAt"))
+                rec = {
+                    "book_id": book_id, "kind": "bookmark",
+                    "device_key": self._note_key(datetime_value, pos),
+                    "server_id": sid, "cfi": cfi, "pos0": pos, "pos1": pos,
+                    "datetime": datetime_value, "drawer": None, "color": None,
+                    "text": None, "note": None, "chapter": None, "title": title,
+                    "deleted": 0, "acked_sig": None, "pending_sig": None,
+                }
+            sig = self._bookmark_sig(rec)
+            old_acked = link.get("acked_sig") if link else None
+            if link is None:
+                rec["pending_sig"] = sig
+                self.store.save_link(rec)
+                adds.append({"serverId": sid, "pos": rec["pos0"], "title": title})
+                continue
+            if old_acked == sig:
+                if (link.get("deleted") or 0) == 1:
+                    self.store.save_link(rec)
+                continue
+            adds.append({"serverId": sid, "pos": rec["pos0"], "title": title})
+            rec["acked_sig"] = old_acked
+            rec["pending_sig"] = sig
+            self.store.save_link(rec)
+
+        for link in self.store.links(book_id, "bookmark"):
+            deleted = link.get("deleted") or 0
+            if deleted == 2:
+                continue
+            sid = link.get("server_id")
+            if sid is not None and int(sid) in alive:
+                continue
+            if link.get("acked_sig") is None:
+                self.store.delete_link(book_id, "bookmark", link["device_key"])
+                continue
+            deletes.append({
+                "serverId": int(sid) if sid is not None else None,
+                "key": link["device_key"],
+                "datetime": link.get("datetime"),
+            })
+            if sid is not None:
+                link["deleted"] = 1
+                link["pending_sig"] = None
+                self.store.save_link(link)
+            else:
+                self.store.delete_link(book_id, "bookmark", link["device_key"])
+        return {"add": adds, "delete": deletes}
+
+    def bookmarks_ack(self, payload: dict) -> dict:
+        for entry in payload.get("books") or []:
+            if not isinstance(entry, dict):
+                continue
+            digest = entry.get("hash")
+            if not _is_hash(digest):
+                continue
+            info = self.store.lookup_hashes([digest.lower()]).get(digest.lower())
+            if not info:
+                continue
+            book_id = info["book_id"]
+            for item in entry.get("applied") or []:
+                if not isinstance(item, dict) or item.get("serverId") is None:
+                    continue
+                link = self.store.get_link_by_server(book_id, "bookmark", int(item["serverId"]))
+                if not link or (link.get("deleted") or 0) == 2:
+                    continue
+                if item.get("status") != "applied":
+                    continue
+                new_link = dict(link)
+                pos = item.get("pos")
+                if isinstance(pos, str) and pos.strip():
+                    new_link["pos0"] = pos.strip()
+                    new_link["pos1"] = new_link["pos0"]
+                dt = item.get("datetime")
+                if isinstance(dt, str) and self.DEVICE_DATETIME_RE.match(dt):
+                    new_link["datetime"] = dt
+                key = item.get("key")
+                if _is_hash(key):
+                    new_key = key.lower()
+                else:
+                    new_key = self._note_key(new_link["datetime"], new_link["pos0"])
+                new_link["device_key"] = new_key
+                new_link["acked_sig"] = self._bookmark_sig(new_link)
+                new_link["pending_sig"] = None
+                new_link["deleted"] = 0
+                old_key = link["device_key"]
+                if new_key != old_key:
+                    self.store.delete_link(book_id, "bookmark", old_key)
+                self.store.save_link(new_link)
+            for item in entry.get("deleted") or []:
+                if not isinstance(item, dict) or item.get("serverId") is None:
+                    continue
+                link = self.store.get_link_by_server(book_id, "bookmark", int(item["serverId"]))
+                if link and item.get("status") == "applied":
+                    link["deleted"] = 2
+                    link["acked_sig"] = None
+                    link["pending_sig"] = None
+                    self.store.save_link(link)
+        return {"ok": True}

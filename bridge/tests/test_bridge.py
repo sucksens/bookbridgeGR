@@ -52,7 +52,7 @@ class StoreTests(unittest.TestCase):
         self.store.update_koreader_credentials("otro", "AA" * 16)
         self.assertEqual(self.store.get_account()["koreader_username"], "otro")
 
-        self.store.replace_hash_index([("a" * 32, 1, 10, "a.epub")], "lv-1", 100)
+        self.store.replace_hash_index([("a" * 32, 1, 10, "a.epub", "/books/a.epub")], "lv-1", 100)
         self.assertEqual(self.store.lookup_hashes(["a" * 32])["a" * 32]["book_id"], 1)
         self.assertEqual(self.store.get_meta("library_version"), "lv-1")
         self.store.clear_account()
@@ -115,8 +115,10 @@ class BridgeTests(unittest.TestCase):
     # -------------------------------------------------------- versión/paquete
     def test_version_and_package(self):
         info = self.service.version_info()
-        self.assertEqual(info["pluginVersion"], "0.4.3")
-        self.assertIn("bookStateEditTimes", info["capabilities"])
+        self.assertEqual(info["pluginVersion"], "0.5.0")
+        self.assertEqual(info["serverVersion"], "0.5.0")
+        for capability in ("bookStateEditTimes", "sidecarState", "annotationPendingBooks", "bookmarkSync"):
+            self.assertIn(capability, info["capabilities"])
         self.assertTrue(info["serverVersion"])
         data = self.service.package_bytes()
         with zipfile.ZipFile(__import__("io").BytesIO(data)) as zf:
@@ -236,6 +238,61 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(res["unmatched"], ["e" * 32])
         self.assertEqual(res["results"], [])
 
+    # -------------------------------------------------- sesiones de lectura
+    def test_page_stats_sessions_dedupe_and_discard(self):
+        h1, h2 = self.state.hash_of(1), self.state.hash_of(2)
+        base = 1798000000
+        events = [
+            {"page": 10, "startTime": base, "durationSeconds": 40, "totalPages": 100},
+            {"page": 11, "startTime": base + 45, "durationSeconds": 50, "totalPages": 100},
+            {"page": 12, "startTime": base + 500, "durationSeconds": 45, "totalPages": 100},
+            {"page": 13, "startTime": base + 560, "durationSeconds": 10, "totalPages": 100},
+            {"page": 14, "startTime": base + 1000, "durationSeconds": 10, "totalPages": 100},
+        ]
+        body = {"deviceId": "dev-1", "books": [
+            {"hash": h1, "events": events},
+            {"hash": "e" * 32, "events": events[:1]},
+        ]}
+        res = self.service.page_stats(body)
+        self.assertEqual(res["unmatched"], ["e" * 32])
+        self.assertEqual(res["results"], [{"hash": h1, "watermark": base + 1000}])
+
+        sessions = self.state.reading_sessions
+        self.assertEqual(len(sessions), 2, "dos sesiones válidas; la de 10 s se descarta")
+        first, second = sessions
+        iso = lambda t: datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        self.assertEqual(first["bookId"], 1)
+        self.assertEqual(first["bookType"], "EPUB")
+        self.assertEqual(first["durationSeconds"], 90)
+        self.assertEqual(first["durationFormatted"], "1m 30s")
+        self.assertEqual(first["startTime"], iso(base))
+        self.assertEqual(first["endTime"], iso(base + 95))
+        self.assertEqual(first["startProgress"], 10.0)
+        self.assertEqual(first["endProgress"], 11.0)
+        self.assertEqual(first["progressDelta"], 1.0)
+        self.assertEqual(second["durationSeconds"], 55)
+        self.assertEqual(second["startProgress"], 12.0)
+        self.assertEqual(second["endProgress"], 13.0)
+
+        # Reenviar el mismo lote (límite de lote / reintento) no duplica nada.
+        res2 = self.service.page_stats(body)
+        self.assertEqual(res2["results"], [{"hash": h1, "watermark": base + 1000}])
+        self.assertEqual(len(self.state.reading_sessions), 2)
+
+        # Evento nuevo: una sesión más; el descartado de 10 s no aparece.
+        res3 = self.service.page_stats({"deviceId": "dev-1", "books": [{"hash": h1, "events": [
+            {"page": 15, "startTime": base + 2000, "durationSeconds": 40, "totalPages": 100},
+        ]}]})
+        self.assertEqual(res3["results"][0]["watermark"], base + 2000)
+        self.assertEqual(len(self.state.reading_sessions), 3)
+        self.assertEqual(self.state.reading_sessions[-1]["durationSeconds"], 40)
+
+        # Libro 2 con un solo evento corto: se descarta y no crea sesión.
+        self.service.page_stats({"deviceId": "dev-2", "books": [{"hash": h2, "events": [
+            {"page": 1, "startTime": base + 3000, "durationSeconds": 20, "totalPages": 100},
+        ]}]})
+        self.assertEqual(len(self.state.reading_sessions), 3)
+
     # ------------------------------------------------------------- servidor
     def test_http_server_endpoints(self):
         server = BridgeServer(("127.0.0.1", 0), self.service, self.config)
@@ -285,13 +342,34 @@ class BridgeTests(unittest.TestCase):
         st, states, _ = http_json("POST", base + "/api/v1/koreader/plugin/book-states",
                                   {"books": [{"hash": h1}]}, headers=self.ko_headers)
         self.assertEqual(st, 200); self.assertTrue(states["results"][0]["statusSet"])
+        st, stats, _ = http_json("POST", base + "/api/v1/koreader/plugin/page-stats",
+                                 {"deviceId": "d1", "books": [{"hash": h1, "events": [
+                                     {"page": 5, "startTime": 1798000100, "durationSeconds": 60, "totalPages": 100},
+                                 ]}]}, headers=self.ko_headers)
+        self.assertEqual(st, 200); self.assertEqual(stats["results"][0]["watermark"], 1798000100)
+        self.assertEqual(len(self.state.reading_sessions), 1)
         st, sweep, _ = http_json("POST", base + "/api/v1/koreader/plugin/sweeps",
                                  {"booksMatched": 1}, headers=self.ko_headers)
         self.assertEqual(st, 200); self.assertTrue(sweep["libraryVersion"].startswith("lv-"))
         st, root, _ = http_json("GET", base + "/api/v1/koreader/plugin/catalog/root", headers=self.ko_headers)
         self.assertEqual(st, 200); self.assertEqual(root, {"sections": []})
+        st, ex, _ = http_json("POST", base + "/api/v1/koreader/plugin/annotations/exchange",
+                              {"books": []}, headers=self.ko_headers)
+        self.assertEqual(st, 200); self.assertEqual(ex["results"], [])
+        st, ack, _ = http_json("POST", base + "/api/v1/koreader/plugin/annotations/exchange-ack",
+                               {"books": []}, headers=self.ko_headers)
+        self.assertEqual(st, 200); self.assertEqual(ack, {"ok": True})
+        st, pnd, _ = http_json("POST", base + "/api/v1/koreader/plugin/annotations/pending",
+                               {"hashes": []}, headers=self.ko_headers)
+        self.assertEqual(st, 200); self.assertEqual(pnd, {"pending": []})
+        st, bmx, _ = http_json("POST", base + "/api/v1/koreader/plugin/bookmarks/exchange",
+                               {"books": []}, headers=self.ko_headers)
+        self.assertEqual(st, 200); self.assertEqual(bmx["results"], [])
+        st, bma, _ = http_json("POST", base + "/api/v1/koreader/plugin/bookmarks/exchange-ack",
+                               {"books": []}, headers=self.ko_headers)
+        self.assertEqual(st, 200); self.assertEqual(bma, {"ok": True})
         self.assertEqual(http_json("POST", base + "/api/v1/koreader/plugin/annotations/exchange",
-                                   {"books": []}, headers=self.ko_headers)[0], 404)
+                                   {"books": []})[0], 401)
 
 
 if __name__ == "__main__":

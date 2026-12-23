@@ -25,7 +25,7 @@ class BridgeServer(ThreadingHTTPServer):
 
 
 class BridgeHandler(BaseHTTPRequestHandler):
-    server_version = "bookbridgeGR/0.1"
+    server_version = "bookbridgeGR/0.5"
     protocol_version = "HTTP/1.1"
 
     @property
@@ -154,6 +154,24 @@ class BridgeHandler(BaseHTTPRequestHandler):
         if method == "POST" and sub == ["match-check"]:
             self._require_auth()
             return self._json(200, self.service.match_check(self._read_json()))
+        if method == "POST" and sub == ["page-stats"]:
+            self._require_auth()
+            return self._json(200, self.service.page_stats(self._read_json()))
+        if method == "POST" and sub == ["annotations", "exchange"]:
+            self._require_auth()
+            return self._json(200, self.service.annotations_exchange(self._read_json()))
+        if method == "POST" and sub == ["annotations", "exchange-ack"]:
+            self._require_auth()
+            return self._json(200, self.service.annotations_ack(self._read_json()))
+        if method == "POST" and sub == ["annotations", "pending"]:
+            self._require_auth()
+            return self._json(200, self.service.annotations_pending(self._read_json()))
+        if method == "POST" and sub == ["bookmarks", "exchange"]:
+            self._require_auth()
+            return self._json(200, self.service.bookmarks_exchange(self._read_json()))
+        if method == "POST" and sub == ["bookmarks", "exchange-ack"]:
+            self._require_auth()
+            return self._json(200, self.service.bookmarks_ack(self._read_json()))
         if method == "POST" and sub == ["book-states"]:
             self._require_auth()
             return self._json(200, self.service.book_states(self._read_json()))

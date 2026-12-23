@@ -32,11 +32,17 @@ class FakeState:
         self.koreader_user = None  # dict username, password, passwordMD5, syncEnabled
         self.progress = {}         # document -> payload
         self.books = []            # list of dicts (ver make_book)
+        self.reading_sessions = []
+        self.annotations = []
+        self.bookmarks = []
+        self.annotation_counter = 0
+        self.bookmark_counter = 0
         self.page_size_cap = 100
         self.requests = []
         self.refresh_delay_fail = False
 
-    def add_book(self, book_id, title, content: bytes, read_status="UNSET", rating=None):
+    def add_book(self, book_id, title, content: bytes, read_status="UNSET", rating=None,
+                 book_type="EPUB"):
         book = {
             "id": book_id,
             "title": title,
@@ -46,7 +52,7 @@ class FakeState:
                 "id": book_id * 10,
                 "bookId": book_id,
                 "fileName": title.replace(" ", "_") + ".epub",
-                "bookType": "EPUB",
+                "bookType": book_type,
                 "fileSizeKb": max(1, len(content) // 1024),
             },
             "_content": content,
@@ -129,6 +135,18 @@ class FakeGrimmory:
                 url = urlsplit(self.path)
                 path = url.path
                 fake.state.requests.append(("GET", path))
+                if path.startswith("/api/v1/annotations/book/"):
+                    if not self._need_jwt():
+                        return
+                    book_id = int(path.rsplit("/", 1)[1])
+                    _json(self, 200, [a for a in fake.state.annotations if a["bookId"] == book_id])
+                    return
+                if path.startswith("/api/v1/bookmarks/book/"):
+                    if not self._need_jwt():
+                        return
+                    book_id = int(path.rsplit("/", 1)[1])
+                    _json(self, 200, [b for b in fake.state.bookmarks if b["bookId"] == book_id])
+                    return
                 if path == "/api/v1/koreader-users/me":
                     if not self._need_jwt():
                         return
@@ -213,6 +231,32 @@ class FakeGrimmory:
                 path = urlsplit(self.path).path
                 fake.state.requests.append(("PUT", path))
                 body = self._body()
+                if path.startswith("/api/v1/annotations/") and path.rsplit("/", 1)[1].isdigit():
+                    if not self._need_jwt():
+                        return
+                    ann_id = int(path.rsplit("/", 1)[1])
+                    for ann in fake.state.annotations:
+                        if ann["id"] == ann_id:
+                            for key in ("color", "style", "note"):
+                                if key in (body or {}):
+                                    ann[key] = body[key]
+                            _json(self, 200, ann)
+                            return
+                    _json(self, 404, {"message": "Annotation not found"})
+                    return
+                if path.startswith("/api/v1/bookmarks/") and path.rsplit("/", 1)[1].isdigit():
+                    if not self._need_jwt():
+                        return
+                    bm_id = int(path.rsplit("/", 1)[1])
+                    for bm in fake.state.bookmarks:
+                        if bm["id"] == bm_id:
+                            for key in ("title", "notes"):
+                                if key in (body or {}):
+                                    bm[key] = body[key]
+                            _json(self, 200, bm)
+                            return
+                    _json(self, 404, {"message": "Bookmark not found"})
+                    return
                 if path == "/api/v1/koreader-users/me":
                     if not self._need_jwt():
                         return
@@ -322,6 +366,47 @@ class FakeGrimmory:
                             out.append({"bookId": book_id, "readStatus": body.get("status")})
                     _json(self, 200, out)
                     return
+                if path == "/api/v1/reading-sessions":
+                    if not self._need_jwt():
+                        return
+                    fake.state.reading_sessions.append(body)
+                    _no_content(self, 202)
+                    return
+                if path == "/api/v1/annotations":
+                    if not self._need_jwt():
+                        return
+                    fake.state.annotation_counter += 1
+                    now = "2026-12-23T12:00:00.000"
+                    ann = {
+                        "id": fake.state.annotation_counter, "userId": 1,
+                        "bookId": body.get("bookId"), "cfi": body.get("cfi"),
+                        "text": body.get("text"), "color": body.get("color"),
+                        "style": body.get("style"), "note": body.get("note"),
+                        "chapterTitle": body.get("chapterTitle"),
+                        "createdAt": now, "updatedAt": now,
+                    }
+                    if any(a["bookId"] == ann["bookId"] and a["cfi"] == ann["cfi"]
+                           for a in fake.state.annotations):
+                        _json(self, 409, {"message": "Annotation already exists at this location"})
+                        return
+                    fake.state.annotations.append(ann)
+                    _json(self, 200, ann)
+                    return
+                if path == "/api/v1/bookmarks":
+                    if not self._need_jwt():
+                        return
+                    fake.state.bookmark_counter += 1
+                    now = "2026-12-23T12:00:00.000"
+                    bm = {
+                        "id": fake.state.bookmark_counter, "userId": 1,
+                        "bookId": body.get("bookId"), "cfi": body.get("cfi"),
+                        "positionMs": None, "trackIndex": None, "pageNumber": None,
+                        "title": body.get("title"), "color": None, "notes": None,
+                        "priority": 3, "createdAt": now, "updatedAt": now,
+                    }
+                    fake.state.bookmarks.append(bm)
+                    _json(self, 200, bm)
+                    return
                 if path == "/api/v1/books/reset-personal-rating":
                     if not self._need_jwt():
                         return
@@ -332,6 +417,31 @@ class FakeGrimmory:
                             book["personalRating"] = None
                             out.append({"bookId": book_id, "personalRating": None})
                     _json(self, 200, out)
+                    return
+                _json(self, 404, {"message": "Not found"})
+
+            def do_DELETE(self):
+                path = urlsplit(self.path).path
+                fake.state.requests.append(("DELETE", path))
+                if not self._need_jwt():
+                    return
+                if path.startswith("/api/v1/annotations/"):
+                    ann_id = int(path.rsplit("/", 1)[1])
+                    before = len(fake.state.annotations)
+                    fake.state.annotations = [a for a in fake.state.annotations if a["id"] != ann_id]
+                    if len(fake.state.annotations) == before:
+                        _json(self, 404, {"message": "Annotation not found"})
+                    else:
+                        _no_content(self, 204)
+                    return
+                if path.startswith("/api/v1/bookmarks/"):
+                    bm_id = int(path.rsplit("/", 1)[1])
+                    before = len(fake.state.bookmarks)
+                    fake.state.bookmarks = [b for b in fake.state.bookmarks if b["id"] != bm_id]
+                    if len(fake.state.bookmarks) == before:
+                        _json(self, 404, {"message": "Bookmark not found"})
+                    else:
+                        _no_content(self, 204)
                     return
                 _json(self, 404, {"message": "Not found"})
 

@@ -28,6 +28,8 @@ CREATE TABLE IF NOT EXISTS hash_index (
     book_id INTEGER NOT NULL,
     book_file_id INTEGER NOT NULL,
     file_name TEXT,
+    file_path TEXT,
+    book_type TEXT,
     indexed_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS book_state (
@@ -40,7 +42,55 @@ CREATE TABLE IF NOT EXISTS book_state (
     rating_updated_at TEXT,
     updated_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS stats_event (
+    book_id INTEGER NOT NULL,
+    device_id TEXT NOT NULL,
+    start_time INTEGER NOT NULL,
+    page INTEGER NOT NULL,
+    total_pages INTEGER NOT NULL,
+    duration_seconds INTEGER NOT NULL,
+    session_id INTEGER,
+    PRIMARY KEY (book_id, device_id, start_time, page, total_pages)
+);
+CREATE TABLE IF NOT EXISTS stats_session (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    book_id INTEGER NOT NULL,
+    device_id TEXT NOT NULL,
+    start_time INTEGER NOT NULL,
+    end_time INTEGER NOT NULL,
+    duration_seconds INTEGER NOT NULL,
+    start_progress REAL,
+    end_progress REAL,
+    progress_delta REAL,
+    start_location TEXT,
+    end_location TEXT,
+    posted INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS note_link (
+    book_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    device_key TEXT NOT NULL,
+    server_id INTEGER,
+    cfi TEXT,
+    pos0 TEXT,
+    pos1 TEXT,
+    datetime TEXT,
+    drawer TEXT,
+    color TEXT,
+    text TEXT,
+    note TEXT,
+    chapter TEXT,
+    title TEXT,
+    acked_sig TEXT,
+    pending_sig TEXT,
+    deleted INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (book_id, kind, device_key)
+);
 """
+
+STATS_EVENT_KEY = "book_id = ? AND device_id = ? AND start_time = ? AND page = ? AND total_pages = ?"
 
 
 def _keystream(secret: bytes, nonce: bytes, length: int) -> bytes:
@@ -90,6 +140,11 @@ class Store:
         with self._lock:
             self._db.execute("PRAGMA journal_mode=WAL")
             self._db.executescript(SCHEMA)
+            columns = {row["name"] for row in self._db.execute("PRAGMA table_info(hash_index)")}
+            if "file_path" not in columns:
+                self._db.execute("ALTER TABLE hash_index ADD COLUMN file_path TEXT")
+            if "book_type" not in columns:
+                self._db.execute("ALTER TABLE hash_index ADD COLUMN book_type TEXT")
             self._db.commit()
 
     def close(self) -> None:
@@ -165,16 +220,25 @@ class Store:
             self._db.execute("DELETE FROM book_state")
             self._db.execute("DELETE FROM hash_index")
             self._db.execute("DELETE FROM meta")
+            self._db.execute("DELETE FROM note_link")
+            self._db.execute("DELETE FROM stats_event")
+            self._db.execute("DELETE FROM stats_session")
             self._db.commit()
 
     # ------------------------------------------------------------ hash index
     def replace_hash_index(self, entries, library_version: str, now: int) -> None:
+        rows = []
+        for entry in entries:
+            h, book_id, file_id, name, path = entry[:5]
+            book_type = entry[5] if len(entry) > 5 else None
+            rows.append((h.lower(), book_id, file_id, name, path or "",
+                         str(book_type).upper() if book_type else None, now))
         with self._lock:
             self._db.execute("DELETE FROM hash_index")
             self._db.executemany(
-                "INSERT INTO hash_index(hash, book_id, book_file_id, file_name, indexed_at) "
-                "VALUES(?, ?, ?, ?, ?)",
-                [(h.lower(), book_id, file_id, name, now) for h, book_id, file_id, name in entries],
+                "INSERT INTO hash_index(hash, book_id, book_file_id, file_name, file_path, book_type, indexed_at) "
+                "VALUES(?, ?, ?, ?, ?, ?, ?)",
+                rows,
             )
             self._db.execute(
                 "INSERT INTO meta(key, value) VALUES('library_version', ?) "
@@ -195,7 +259,8 @@ class Store:
         with self._lock:
             marks = ",".join("?" for _ in hashes)
             rows = self._db.execute(
-                f"SELECT hash, book_id, book_file_id, file_name FROM hash_index WHERE hash IN ({marks})",
+                f"SELECT hash, book_id, book_file_id, file_name, file_path, book_type "
+                f"FROM hash_index WHERE hash IN ({marks})",
                 hashes,
             ).fetchall()
         return {
@@ -203,6 +268,8 @@ class Store:
                 "book_id": r["book_id"],
                 "book_file_id": r["book_file_id"],
                 "file_name": r["file_name"],
+                "file_path": r["file_path"],
+                "book_type": r["book_type"],
             }
             for r in rows
         }
@@ -238,4 +305,136 @@ class Store:
     def clear_book_states(self) -> None:
         with self._lock:
             self._db.execute("DELETE FROM book_state")
+            self._db.commit()
+
+    # --------------------------------------------------------------- stats
+    @staticmethod
+    def _event_params(book_id, device_id, ev):
+        return (book_id, device_id, ev["start_time"], ev["page"], ev["total_pages"])
+
+    def record_stats_events(self, book_id: int, device_id: str, events):
+        """Guarda los eventos nuevos (idempotente) y devuelve solo los insertados."""
+        inserted = []
+        with self._lock:
+            for ev in events:
+                exists = self._db.execute(
+                    f"SELECT 1 FROM stats_event WHERE {STATS_EVENT_KEY}",
+                    self._event_params(book_id, device_id, ev),
+                ).fetchone()
+                if exists:
+                    continue
+                self._db.execute(
+                    "INSERT INTO stats_event(book_id, device_id, start_time, page, total_pages, "
+                    "duration_seconds, session_id) VALUES(?, ?, ?, ?, ?, ?, NULL)",
+                    self._event_params(book_id, device_id, ev) + (ev["duration_seconds"],),
+                )
+                inserted.append(ev)
+            self._db.commit()
+        return inserted
+
+    def unassigned_stats_events(self, book_id: int, device_id: str):
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT start_time, page, total_pages, duration_seconds FROM stats_event "
+                "WHERE book_id = ? AND device_id = ? AND session_id IS NULL "
+                "ORDER BY start_time, page",
+                (book_id, device_id),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def assign_stats_events(self, book_id: int, device_id: str, events, session_id: int) -> None:
+        with self._lock:
+            for ev in events:
+                self._db.execute(
+                    f"UPDATE stats_event SET session_id = ? WHERE {STATS_EVENT_KEY}",
+                    (session_id,) + self._event_params(book_id, device_id, ev),
+                )
+            self._db.commit()
+
+    def create_stats_session(self, book_id: int, device_id: str, events, fields: dict):
+        with self._lock:
+            cur = self._db.execute(
+                "INSERT INTO stats_session(book_id, device_id, start_time, end_time, duration_seconds, "
+                "start_progress, end_progress, progress_delta, start_location, end_location, posted, created_at) "
+                "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+                (
+                    book_id, device_id, fields["start_time"], fields["end_time"],
+                    fields["duration_seconds"], fields.get("start_progress"),
+                    fields.get("end_progress"), fields.get("progress_delta"),
+                    fields.get("start_location"), fields.get("end_location"), int(time.time()),
+                ),
+            )
+            session_id = cur.lastrowid
+            for ev in events:
+                self._db.execute(
+                    f"UPDATE stats_event SET session_id = ? WHERE {STATS_EVENT_KEY}",
+                    (session_id,) + self._event_params(book_id, device_id, ev),
+                )
+            self._db.commit()
+        return session_id
+
+    def discard_stats_events(self, book_id: int, device_id: str, events) -> None:
+        self.assign_stats_events(book_id, device_id, events, -1)
+
+    def unposted_stats_sessions(self, book_id: int):
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT * FROM stats_session WHERE book_id = ? AND posted = 0 ORDER BY start_time, id",
+                (book_id,),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def mark_stats_session_posted(self, session_id: int) -> None:
+        with self._lock:
+            self._db.execute("UPDATE stats_session SET posted = 1 WHERE id = ?", (session_id,))
+            self._db.commit()
+
+    # ---------------------------------------------- anotaciones/marcadores
+    LINK_COLUMNS = (
+        "book_id", "kind", "device_key", "server_id", "cfi", "pos0", "pos1", "datetime",
+        "drawer", "color", "text", "note", "chapter", "title", "acked_sig", "pending_sig",
+        "deleted", "updated_at",
+    )
+
+    def get_link(self, book_id: int, kind: str, device_key: str):
+        with self._lock:
+            row = self._db.execute(
+                "SELECT * FROM note_link WHERE book_id = ? AND kind = ? AND device_key = ?",
+                (book_id, kind, device_key)).fetchone()
+        return dict(row) if row else None
+
+    def get_link_by_server(self, book_id: int, kind: str, server_id: int):
+        with self._lock:
+            row = self._db.execute(
+                "SELECT * FROM note_link WHERE book_id = ? AND kind = ? AND server_id = ?",
+                (book_id, kind, int(server_id))).fetchone()
+        return dict(row) if row else None
+
+    def links(self, book_id: int, kind: str):
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT * FROM note_link WHERE book_id = ? AND kind = ? ORDER BY updated_at, device_key",
+                (book_id, kind)).fetchall()
+        return [dict(r) for r in rows]
+
+    def save_link(self, rec: dict) -> None:
+        rec = dict(rec)
+        rec["updated_at"] = int(time.time())
+        rec.setdefault("deleted", 0)
+        cols = self.LINK_COLUMNS
+        placeholders = ",".join("?" for _ in cols)
+        updates = ",".join(f"{c}=excluded.{c}" for c in cols if c not in ("book_id", "kind", "device_key"))
+        with self._lock:
+            self._db.execute(
+                f"INSERT INTO note_link({','.join(cols)}) VALUES({placeholders}) "
+                f"ON CONFLICT(book_id, kind, device_key) DO UPDATE SET {updates}",
+                tuple(rec.get(c) for c in cols),
+            )
+            self._db.commit()
+
+    def delete_link(self, book_id: int, kind: str, device_key: str) -> None:
+        with self._lock:
+            self._db.execute(
+                "DELETE FROM note_link WHERE book_id = ? AND kind = ? AND device_key = ?",
+                (book_id, kind, device_key))
             self._db.commit()
