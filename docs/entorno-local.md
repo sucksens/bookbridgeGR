@@ -1,0 +1,236 @@
+# Entorno local de desarrollo y pruebas
+
+Todo el entorno va en Docker Compose, en este mismo repo. Convenciones ya decididas:
+
+- **Manera B**: el puente habla con la API REST de Grimmory.
+- **Nombre**: `bookbridgeGR` para el proyecto. En minúsculas donde el sistema lo exige: carpeta `bookbridgegr.koplugin`, `name = "bookbridgegr"`, módulos `bookbridgegr_*.lua`, clave de ajustes `G_reader_settings.bookbridgegr`, imagen `bookbridgegr/…`.
+- **Uso personal**. Aun así, el aviso «Powered by BookOrbit» se queda en la página «Acerca de»: la licencia lo exige también a las versiones renombradas (ver `PLAN.md`, §3.3).
+
+## 1. Qué se levanta
+
+```
+Navegador del PC (Windows)
+  ├─ http://localhost:6060          Grimmory 3.7.0 de pruebas (y /api/docs)
+  ├─ http://localhost:8080          puente  (manera B)
+  └─ http://localhost:6080/vnc.html KOReader oficial en pantalla remota
+
+Red interna de Compose
+  grimmory  ──▶ mariadb
+  bridge   ──▶ grimmory:6060        API REST de Grimmory, con el JWT de la cuenta enlazada
+  koreader ──▶ bridge:8080          contrato del plugin: http://bridge:8080/api/v1
+
+Carpetas del proyecto
+  ./libros_pruebas                         biblioteca de pruebas (ya tiene 6 EPUB)
+  ./koreader-plugin/bookbridgegr.koplugin  el plugin, montado dentro de KOReader
+  ./bridge                                el puente (por escribir)
+```
+
+| Servicio | Imagen | Puerto en el PC | Volúmenes | Perfil |
+|---|---|---|---|---|
+| `mariadb` | `lscr.io/linuxserver/mariadb:11.4.8` | — | `mariadb-config` (volumen con nombre) | siempre |
+| `grimmory` | `grimmory/grimmory:v3.7.0` | 6060 | `grimmory-data:/app/data`, `./libros_pruebas:/books`, `bookdrop:/bookdrop` | siempre |
+| `bridge` | `bookbridgegr/bridge:dev` (se construye de `./bridge`) | 8080 | `bridge-data:/data`, `./libros_pruebas:/books:ro` | `bridge` |
+| `koreader` | `bookbridgegr/koreader:dev` (se construye de `tools/koreader`) | 6080 | `koreader-data:/koreader-data`, plugin, `./libros_pruebas:/books` | `koreader` |
+
+`mariadb` y `grimmory` reproducen el compose oficial de Grimmory 3.7.0 (`deploy/compose/docker-compose.yml`), con tres diferencias: la versión va fijada, la documentación de la API está activada y `/config` de MariaDB va en un volumen con nombre, porque los datos de una base no funcionan bien en una carpeta de Windows montada.
+
+## 2. Cómo se levanta
+
+```bash
+cp .env.example .env            # una vez; ajusta puertos y zona horaria
+
+docker compose up -d            # Grimmory de pruebas + MariaDB (funciona hoy)
+docker compose logs -f grimmory # tarda alrededor de un minuto en estar listo
+
+# Cuando exista ./bridge:
+docker compose --profile bridge up -d --build
+
+# Y para KOReader (llevan siempre los dos perfiles: koreader depende de bridge):
+docker compose --profile bridge --profile koreader up -d --build
+```
+
+El archivo está validado con `docker compose config` en los dos escenarios. **No se ha levantado todavía**: la primera vez que se haga, puede salir algo que corregir.
+
+Otros comandos útiles:
+
+```bash
+docker compose ps                       # estado y salud
+docker compose restart koreader         # reiniciar KOReader tras cambiar el plugin
+docker compose logs -f koreader         # mensajes del plugin
+docker compose exec grimmory wget -qO- http://localhost:6060/api/v1/version
+docker compose down                     # parar sin perder datos
+docker compose down -v                  # borrarlo todo y empezar de cero
+```
+
+## 3. Cómo correr KOReader en local
+
+### 3.1 Lo que se comprobó
+
+**KOReader ya no publica build para Windows.** En los cuatro lanzamientos más recientes (v2026.03, v2026.07, v2026.07.1 y el canal nocturno `ota`) no hay ningún ejecutable de Windows. Lo que hay: APK de Android, AppImage y `.deb` de Linux, paquetes para lectores (Kindle, Kobo, PocketBook, Remarkable, Cervantes) y macOS. Instalar `koreader.exe` y copiar el plugin no es una opción.
+
+**El AppImage de Linux trae varios «dispositivos» y elige según el entorno** (`frontend/device/sdl/device.lua`, líneas 503–514):
+
+| Condición | Perfil |
+|---|---|
+| variable `APPIMAGE` definida | `AppImage`: escritorio, sin interruptor de Wi-Fi |
+| `KO_MULTIUSER` | `Desktop` |
+| **ninguna de las anteriores** | **`Emulator`** |
+
+La variable `APPIMAGE` solo la pone el runtime del AppImage. Si se extrae con `--appimage-extract` y se lanza `AppRun` a mano, no está definida y KOReader arranca como **Emulator**. Ese perfil (líneas 152–167, 462–501):
+
+- se comporta como pantalla de tinta electrónica;
+- tiene **Wi-Fi simulado**: apagarlo o encenderlo desde el menú cambia el ajuste `emulator_fake_wifi_connected` y, dos segundos después, emite `NetworkConnected` o `NetworkDisconnected`;
+- tiene **suspensión simulada**: suspender y reanudar pasan por el salvapantallas.
+
+Es justo lo que hace falta para probar los caminos del plugin «sin conexión, encolar y drenar al reconectar» y «capturar al suspender». Con el Wi-Fi simulado apagado el contenedor sigue teniendo red: solo KOReader cree que no la tiene, que es lo que interesa.
+
+### 3.2 Lo que se propone: KOReader en Docker, visto en el navegador
+
+El AppImage extraído dentro de un contenedor, con Xvfb (pantalla virtual), x11vnc y noVNC. Ventajas:
+
+- Todo el entorno en un solo `docker compose up`, en la misma red que el puente: el plugin usa `http://bridge:8080` sin depender de la red del PC.
+- El plugin se monta desde el repo: cambiar un archivo Lua y reiniciar KOReader ya está.
+- Reproducible: misma versión de KOReader para cualquier equipo.
+
+Los archivos están en `tools/koreader/` (`Dockerfile` y `start.sh`). **Validada el 2026-12-23**: la imagen construye (1,09 GB) y KOReader arranca dentro con perfil Emulator, SDL sobre X11, noVNC respondiendo en el puerto 6080 y `luajit` en `/opt/koreader/usr/lib/koreader/luajit`. Todos los datos que faltaban por confirmar quedaron comprobados:
+
+- los paquetes del `Dockerfile` bastan; el AppImage extrae su propia ruta y sus librerías;
+- `/opt/koreader/AppRun` → `usr/bin/koreader` → `../lib/koreader/koreader.sh`, y el perfil es Emulator (no hay `APPIMAGE` ni otras variables de escritorio);
+- el arranque deja en el log un aviso `mount: /sys/kernel/debug: permission denied` que no impide nada;
+- `luajit` funciona: las 127 especificaciones del plugin original pasan dentro de la imagen (`sh run-specs.sh` en la copia de referencia);
+- el tamaño es de 1,09 GB.
+
+### 3.3 Alternativas
+
+| Opción | Qué cubre | Cuándo usarla |
+|---|---|---|
+| **Docker + noVNC** (propuesta) | El plugin entero, con Wi-Fi y suspensión simulados, en la red del puente | El día a día |
+| WSL2 + WSLg: el mismo AppImage extraído dentro de la distro WSL | Lo mismo, con ventana nativa y más fluidez | Si la pantalla remota resulta incómoda |
+| Emulador Android con el APK (`koreader-android-x86_64-…apk` de los nocturnos) | El ciclo de vida real de Android y su gestor de red | Antes de dar por buena una versión |
+| Kindle real | Wi-Fi, suspensión y rendimiento reales | Aceptación final |
+
+En Android, KOReader guarda sus datos en `<almacenamiento externo>/koreader`, así que el plugin va en `<almacenamiento externo>/koreader/plugins/` (se sube con `adb push`).
+
+### 3.4 Qué versión de KOReader
+
+El plugin original anota que `ui.highlight.mergeHighlights` no existe en «KOReader 2026.07 y anteriores». Con el estable `v2026.07.1` puede que alguna función secundaria (fechar la edición de notas en PDF) esté degradada. Conviene probar al final contra **la misma versión que tenga el Kindle**. El nocturno se cambia con `KOREADER_URL` en `.env`; ojo, los nocturnos se van rotando y las direcciones caducan.
+
+## 4. Cómo se instala el plugin
+
+KOReader busca plugins en dos sitios (`frontend/pluginloader.lua`, líneas 194–196): `plugins/` dentro de su instalación y `plugins/` dentro de su carpeta de datos. La carpeta de datos la fija la variable `KO_HOME` (`datastorage.lua`, líneas 19–20).
+
+- **En KOReader en Docker**: ya está montado. `./koreader-plugin/bookbridgegr.koplugin` aparece en `/koreader-data/plugins/bookbridgegr.koplugin`. No hay que copiar nada; solo reiniciar KOReader.
+- **En el Kindle**: copiar la carpeta `bookbridgegr.koplugin` a `koreader/plugins/` por USB, o dejar que el propio plugin se instale desde el puente (`GET /plugin/package`).
+- **Zip preconfigurado**: el puente lo genera con `bookbridgegr_provision.lua` dentro (misma forma que el original).
+
+Los plugins de usuario tienen que estar activados en KOReader (el ajuste `plugins_disable_external` debe estar apagado, que es lo que viene por defecto).
+
+Dónde mirar cuando algo falla: `docker compose logs -f koreader` y `crash.log` dentro del volumen `koreader-data`.
+
+## 5. Biblioteca de pruebas
+
+`./libros_pruebas/` es la biblioteca de pruebas. La ven los tres contenedores con los mismos bytes, así que el hash de cada libro coincide y el emparejamiento funciona sin más.
+
+Ya tiene 6 EPUB:
+
+| Libro | Sirve para |
+|---|---|
+| *Condición artificial* (Matabot 02) y *Protocolo rebelde* (Matabot 03), de Martha Wells | Serie con número: agrupar por serie y ordenarla |
+| *Las ovejas de Glennkill* y *¡Que viene el lobo!*, de Leonie Swann | Dos libros de un mismo autor: sección de autores |
+| *El brujo del cuervo*, de Ngũgĩ wa Thiong'o | Autor único; nombre con apóstrofo y tilde |
+| *Computer Networking Bible*, de Kevin Sims | No ficción, título largo |
+
+Los nombres con paréntesis, corchetes y comas (`(z-library.sk, 1lib.sk, …)`) vienen bien para ver cómo los trata el catálogo y el renombrado al descargar.
+
+Sugerencias para completar la biblioteca, si se quiere:
+
+- un PDF, para el caso de posiciones por página;
+- un libro de la serie Matabot que falte (01), para ver la serie incompleta;
+- un mismo título en dos formatos (EPUB y PDF), para el formato alternativo.
+
+Los libros no van al repositorio: `.gitignore` excluye `libros_pruebas/`. KOReader deja junto a cada libro una carpeta `<nombre>.sdr` con sus notas de lectura; también queda excluida.
+
+Para que las pruebas de «traer lo que hay en el servidor» tengan algo que traer, conviene leer un rato en el lector web de Grimmory antes de sincronizar: hace avanzar el progreso, y un subrayado o un marcador creados ahí son los que el plugin debe recibir.
+
+## 6. Preparar la instancia de pruebas
+
+La primera vez, en `http://localhost:6060`:
+
+1. Crear la cuenta de administrador (también se puede con `POST /api/v1/setup`; el estado va en `GET /api/v1/setup/status`).
+2. Crear una biblioteca que apunte a `/books` y escanearla.
+3. En los ajustes de dispositivo, sección KOReader: crear las credenciales y activar la sincronización.
+4. Con el puente: enlazar la cuenta desde su página, con el usuario y la contraseña de Grimmory.
+
+La documentación interactiva de la API está en `http://localhost:6060/api/docs` y el OpenAPI en `/api/openapi.json`.
+
+**Ya hecho el 2026-12-23 (instancia de pruebas actual):**
+
+| Cosa | Valor |
+|---|---|
+| Cuenta de administrador | usuario `admin`, contraseña `bookbridge_local_admin` (correo `admin@bookbridge.local`) |
+| Biblioteca | id 1, nombre «Pruebas», ruta `/books` (→ `./libros_pruebas`), formatos EPUB y PDF |
+| Libros | 6, escaneados y con metadatos (autores, series, portadas) |
+| Credenciales KOReader | usuario `koreader`, contraseña `koreader_local_pass`, sincronización activada (id 1) |
+
+Para repetir el alta desde cero: `docker compose down -v`, `docker compose up -d` y seguir los pasos de arriba. El estado de la biblioteca y de los libros medidos (progreso, estado, sesiones) queda en los volúmenes con nombre.
+
+## 7. Direcciones que usa cada pieza
+
+| Quién | Hacia dónde | Dirección |
+|---|---|---|
+| Navegador | Grimmory | `http://localhost:6060` |
+| Navegador | puente | `http://localhost:8080` |
+| Navegador | KOReader | `http://localhost:6080/vnc.html` |
+| puente | Grimmory | `http://grimmory:6060` |
+| plugin (en Docker) | puente | `http://bridge:8080` (el plugin añade `/api/v1`) |
+| plugin (WSLg) | puente | `http://localhost:8080` |
+| plugin (Kindle o Android en la red local) | puente | `http://<IP del PC>:8080`; Windows tiene que permitir el puerto 8080 en la red privada |
+
+## 8. Ciclo de trabajo
+
+1. Cambiar el plugin → `docker compose restart koreader`.
+2. Cambiar el puente → `docker compose --profile bridge up -d --build bridge` (o ejecutarlo en el IDE contra `http://localhost:6060`, que es el mismo puerto que publica el contenedor).
+3. Ver qué pasó:
+   - `docker compose logs -f koreader`
+   - `docker compose logs -f bridge`
+   - la web de Grimmory (progreso, subrayados, sesiones);
+   - `http://localhost:6060/api/docs` para consultar el estado por API.
+4. Empezar de cero: `docker compose down -v` y repetir §6.
+
+En el emulador, apagar y encender el Wi-Fi desde el menú de red de KOReader dispara los mismos eventos que en un lector real. Suspender y reanudar, igual.
+
+## 9. Qué está verificado y qué no
+
+Verificado el 2026-12-23:
+
+| Hecho | Cómo se sabe |
+|---|---|
+| Docker Desktop 29.10.2, Compose v5.8.1 y WSL2 funcionando en este PC | `docker version`, `docker compose version` |
+| `docker compose up -d` levanta MariaDB y Grimmory 3.7.0; ambas quedan `healthy` y `/api/v1/healthcheck` responde `UP` | `docker compose ps`, `GET /api/v1/healthcheck` |
+| La instancia se aprovisiona por API: `POST /api/v1/setup` crea el admin, `POST /api/v1/auth/login` devuelve tokens (`expires=7200`) | llamadas reales |
+| Grimmory lee `./libros_pruebas` montado desde Windows como `/books`: biblioteca id 1, 6 libros escaneados en 2 s, metadatos y portadas extraídos | `PUT /api/v1/libraries/1/refresh`, `GET /api/v1/books` |
+| Flyway de la instancia está en **V150** | consulta a `flyway_schema_history` |
+| **El MD5 parcial de KOReader coincide con `book_file.current_hash` en los 6 libros** (offsets 0, 1024, 4096, …; el primer bloque es el offset 0, no 256) | comparación directa archivo ↔ base de datos |
+| El sync KOReader nativo funciona: `PUT /api/koreader/syncs/progress` con un xpointer válido guarda el progreso, `GET` lo devuelve, cambia `readStatus` a `READING`, **convierte el xpointer a CFI** (`/body/DocFragment[1]/body/div[1]` → `epubcfi(/6/2!/4/2)`) y escribe el slot web | llamada real; log `saveProgress` |
+| El espejo inverso también: `POST /api/v1/books/progress` con **`fileProgress` + `bookFileId`** actualiza `epubProgress` y `koreaderProgress` (55 %), y `GET /api/koreader/...` devuelve el xpointer `/body/DocFragment[3]/body/div` con `device=Grimmory` | llamada real |
+| **Trampa**: `POST /books/progress` con el campo legado `epubProgress` (sin `fileProgress`) deja el progreso por archivo un paso atrasado; el puente tiene que usar `fileProgress` | llamada real; `ReadingProgressService.updateReadProgress` |
+| Facetas disponibles: `author`, `genre`, `tag`, `mood`, `series`, `publisher`, `language`, `file_type`, `library`, `shelf`, `shelf_status`, `read_status`, `personal_rating`, `page_count`… y orden (`sort`: `addedOn`, `-addedOn`, `title`, …) | `GET /api/v1/books/facets` y `/books/facets/{nombre}` |
+| `/books/page` devuelve `content`, `page{number,size,totalElements,totalPages,cursor}` y `links` con `cursor` para la página siguiente | llamada real |
+| La ficha `GET /books/{id}` **no trae `title` en la raíz** (está en `metadata.title`); `primaryFile` sí trae `id`, ruta y tamaño | llamada real |
+| Miniatura: `image/jpeg`, 24 KB; `/books/{id}/content` acepta `Range` (206, `Content-Range`); `/books/{id}/download` devuelve el archivo (1461045 B); `/books/{id}/download-all` también | llamadas reales |
+| `/books/{bookId}/files/{fileId}/download` es **solo para archivos adicionales**: con el archivo primario responde 400 | llamada real |
+| Estado y valoración: `POST /books/status` y `PUT /books/personal-rating` funcionan; un estado inválido (`NO_EXISTE`) responde **200 y deja `readStatus` en `UNSET`** | llamada real |
+| `POST /api/v1/reading-sessions` responde 202 y **no deduplica**: dos envíos iguales crean dos sesiones | llamada real; `totalElements=2` |
+| Anotaciones: `POST` 200, duplicado por CFI → **409**, `PUT` y `DELETE` funcionan; marcadores con CRUD | llamadas reales |
+| La imagen de KOReader en Docker construye (1,09 GB), arranca en perfil **Emulator** (SDL3/X11, `KO_HOME=/koreader-data`), noVNC responde 200 y `luajit` está en `/opt/koreader/usr/lib/koreader/luajit` | build y ejecución reales |
+| **Las 127 especificaciones del plugin original pasan** dentro de la imagen de KOReader | ejecución en contenedor; `pass=127 fail=0` |
+| KOReader busca plugins en `plugins/` y en `<KO_HOME>/plugins/`; no hay build de Windows | fuente de KOReader |
+
+Sin comprobar todavía:
+
+- La imagen de KOReader integrada por `docker compose --profile koreader` (falta que exista `./bridge`).
+- Que Grimmory ignore las carpetas `*.sdr` que crea KOReader junto a los libros.
+- La pantalla de noVNC en un navegador real (solo se comprobó la respuesta HTTP y los procesos).
+- El perfil Emulator en funcionamiento interactivo: menú de red (Wi-Fi simulado) y suspensión.
+- Reglas de acceso con usuarios no administradores, umbrales del límite de tasa, rango admitido de `personal_rating`.
+- Que el plugin bifurcado cargue y funcione (F1 en adelante).

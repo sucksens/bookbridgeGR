@@ -1,0 +1,120 @@
+# bookbridgeGR — entorno local de desarrollo y pruebas
+#
+#   docker compose up -d                                        Grimmory de pruebas + MariaDB
+#   docker compose --profile bridge up -d --build               + el puente (cuando exista ./bridge)
+#   docker compose --profile bridge --profile koreader up -d    + KOReader en el navegador
+#
+# Copia .env.example a .env para cambiar puertos, versión o contraseñas.
+# Todos los valores por defecto son de desarrollo local: no los uses en otro sitio.
+name: bookbridgegr
+
+services:
+  # Base de datos de la instancia de pruebas. Igual que el compose oficial de Grimmory,
+  # salvo que /config va en un volumen con nombre: los datos de MariaDB no van bien
+  # en una carpeta de Windows montada.
+  mariadb:
+    image: lscr.io/linuxserver/mariadb:11.4.8
+    environment:
+      - PUID=${DB_USER_ID:-1000}
+      - PGID=${DB_GROUP_ID:-1000}
+      - TZ=${TZ:-Etc/UTC}
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD:-bookbridge_root_local}
+      - MYSQL_DATABASE=${MYSQL_DATABASE:-grimmory}
+      - MYSQL_USER=${DB_USER:-grimmory}
+      - MYSQL_PASSWORD=${DB_PASSWORD:-bookbridge_local}
+    volumes:
+      - mariadb-config:/config
+    healthcheck:
+      test: ["CMD", "mariadb-admin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # Instancia de Grimmory para pruebas. Se apoya en el compose oficial de la v3.7.0
+  # (deploy/compose/docker-compose.yml del repo), con la versión fijada y la
+  # documentación de la API activada, que viene bien para explorarla en la Fase 0.
+  grimmory:
+    image: grimmory/grimmory:${GRIMMORY_VERSION:-v3.7.0}
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    environment:
+      - USER_ID=${APP_USER_ID:-1000}
+      - GROUP_ID=${APP_GROUP_ID:-1000}
+      - TZ=${TZ:-Etc/UTC}
+      - DATABASE_URL=jdbc:mariadb://mariadb:3306/${MYSQL_DATABASE:-grimmory}
+      - DATABASE_USERNAME=${DB_USER:-grimmory}
+      - DATABASE_PASSWORD=${DB_PASSWORD:-bookbridge_local}
+      - API_DOCS_ENABLED=${API_DOCS_ENABLED:-true}
+      - DISK_TYPE=LOCAL
+    ports:
+      - "${GRIMMORY_PORT:-6060}:6060"
+    volumes:
+      - grimmory-data:/app/data
+      - ./libros_pruebas:/books
+      - bookdrop:/bookdrop
+    healthcheck:
+      test: wget -q -O - http://localhost:6060/api/v1/healthcheck
+      interval: 30s
+      retries: 5
+      start_period: 60s
+      timeout: 10s
+    restart: unless-stopped
+
+  # El puente (manera B). Todavía no existe: el servicio está en el perfil «bridge»
+  # para que no estorbe hasta que haya algo que construir en ./bridge.
+  # Las variables son una propuesta; define las tuyas al implementarlo.
+  bridge:
+    profiles: ["bridge"]
+    build:
+      context: ./bridge
+    image: bookbridgegr/bridge:dev
+    depends_on:
+      grimmory:
+        condition: service_healthy
+    environment:
+      - GRIMMORY_BASE_URL=http://grimmory:6060
+      - BRIDGE_DATA_DIR=/data
+      - BRIDGE_SECRET=${BRIDGE_SECRET:-bookbridge_dev_secret}
+      - BRIDGE_PORT=8080
+    ports:
+      - "${BRIDGE_PORT:-8080}:8080"
+    volumes:
+      - bridge-data:/data
+      # Los libros, en solo lectura, para el conversor de posiciones (xpointer ↔ CFI).
+      - ./libros_pruebas:/books:ro
+    restart: unless-stopped
+
+  # KOReader oficial en el navegador (noVNC). El plugin se monta desde el repo y se
+  # recarga reiniciando KOReader, sin copiar nada.
+  # La imagen está validada (construye y KOReader arranca); ver tools/koreader/.
+  # Ojo: koreader depende de bridge, así que hay que levantar los dos perfiles.
+  koreader:
+    profiles: ["koreader"]
+    build:
+      context: ./tools/koreader
+      args:
+        KOREADER_URL: ${KOREADER_URL:-https://github.com/koreader/koreader/releases/download/v2026.07.1/koreader-v2026.07.1-x86_64.AppImage}
+    image: bookbridgegr/koreader:dev
+    depends_on:
+      - bridge
+    environment:
+      - KO_HOME=/koreader-data
+    ports:
+      - "${KOREADER_VNC_PORT:-6080}:6080"
+    volumes:
+      - koreader-data:/koreader-data
+      # Carpeta de datos de KOReader → KOReader carga los plugins de usuario de <datos>/plugins.
+      - ./koreader-plugin/bookbridgegr.koplugin:/koreader-data/plugins/bookbridgegr.koplugin:ro
+      # En lectura y escritura para que KOReader pueda crear los .sdr junto a los libros.
+      - ./libros_pruebas:/books
+    init: true
+    restart: unless-stopped
+
+volumes:
+  mariadb-config:
+  grimmory-data:
+  bookdrop:
+  bridge-data:
+  koreader-data:
