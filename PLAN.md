@@ -3,7 +3,7 @@
 > Plugin de KOReader para Grimmory 3.7.0 mediante un puente externo · **manera B (API)**
 > Versión 2 · 2026-12-23 · Uso personal
 >
-> **Estado:** entorno Docker levantado y **fases 0–5** completadas el 2026-12-23: **F0** entorno, **F1** bifurcación y renombrado del plugin (`v0.3.1`, 128/128), **F2** puente `bookbridgeGR` (enlace, índice hash, progreso y estado/valoración), **F3** (`v0.5.2`): estadísticas de lectura como sesiones, conversor xpointer ↔ CFI, intercambio bidireccional de subrayados y marcadores con acuses y capacidades; **F4** (`v0.6.0`): catálogo completo (raíz, listas con orden/filtros/búsqueda, secciones de autores/series/estanterías, `books/device`, ficha, descargas, miniaturas/fotos y cambios de estado/valoración); y **F5** (`v0.8.1`): manifiesto paginado por cursor y tablero completo (`dashboard`, `discover`, `sections`, highlight del día, mapa de calor, «hace un año», zona horaria de `TZ`). Resultados en `docs/entorno-local.md` §9, `koreader-plugin/README.md` y `bridge/README.md`. Siguiente: F6 (endurecimiento), prueba en Kindle real y, cuando se retomen, formatos alternativos y PDF (`docs/plan-formatos-y-pdf.md`).
+> **Estado:** entorno Docker levantado y **fases 0–6** completadas el 2026-12-23: **F0** entorno, **F1** bifurcación y renombrado del plugin (`v0.3.1`, 128/128), **F2** puente `bookbridgeGR` (enlace, índice hash, progreso y estado/valoración), **F3** (`v0.5.2`): estadísticas de lectura como sesiones, conversor xpointer ↔ CFI, intercambio bidireccional de subrayados y marcadores con acuses y capacidades; **F4** (`v0.6.0`): catálogo completo (raíz, listas con orden/filtros/búsqueda, secciones de autores/series/estanterías, `books/device`, ficha, descargas, miniaturas/fotos y cambios de estado/valoración); **F5** (`v0.8.1`): manifiesto paginado por cursor y tablero completo (`dashboard`, `discover`, `sections`, highlight del día, mapa de calor, «hace un año», zona horaria de `TZ`); y **F6** (`v0.9.0`): endurecimiento (reintentos con retroceso, cola durable de sesiones, caché de catálogo, backups automáticos y CLI, healthcheck y servidor más robusto, imagen Docker final). Resultados en `docs/entorno-local.md` §9, `koreader-plugin/README.md` y `bridge/README.md`. Pendiente: prueba en Kindle real, repaso visual en noVNC y, cuando se retomen, formatos alternativos y PDF (`docs/plan-formatos-y-pdf.md`).
 
 ## 0. Decisiones tomadas y resumen
 
@@ -274,7 +274,7 @@ No se empareja por título y autor sin verificar el hash: un emparejamiento equi
 ### 7.4 De masivo a individual, idempotencia y cola
 
 - La API solo tiene endpoints individuales. El puente reparte cada lote en llamadas con concurrencia baja (2–4), tiempo de espera y reintentos con retroceso ante 5xx y 429.
-- En F2/F3 las peticiones del plugin (progreso, estado, `page-stats`, intercambio de subrayados y marcadores) se resuelven de forma síncrona contra Grimmory, con deduplicación y túmulos en el registro para que los reintentos sean idempotentes. La cola persistente con reintentos en segundo plano queda para F6 (endurecimiento).
+- En F2/F3 las peticiones del plugin (progreso, estado, `page-stats`, intercambio de subrayados y marcadores) se resuelven de forma síncrona contra Grimmory, con deduplicación y túmulos en el registro para que los reintentos sean idempotentes. **F6 (v0.9.0)** añade la cola durable de sesiones (drenaje en segundo plano con retroceso y reconciliación) y reintentos acotados en `GrimmoryClient` para métodos idempotentes; progreso, estado/valoración y subrayados/marcadores siguen síncronos porque su respuesta es la verdad del servidor y el plugin ya tiene bandeja persistente.
 - La idempotencia la pone el registro del puente: Grimmory no la ofrece.
 
 ### 7.5 Límites conocidos
@@ -433,12 +433,18 @@ Tomadas al cerrar F5:
   - **Formatos alternativos y PDF:** documentados para después en `docs/plan-formatos-y-pdf.md`; no entran en v0.8.0.
   - **Corrección v0.8.1:** la lectura del historial por libro (`/api/v1/reading-sessions/book/{id}`) usa `size=100` (Grimmory rechaza más de 100) y recorre todas las páginas; antes `yearAgo` caía al cálculo de un solo día.
 
+Tomadas al cerrar F6 (v0.9.0):
+
+- **Reintentos acotados:** `GrimmoryClient` reintenta solo métodos idempotentes (GET/HEAD/PUT/DELETE) ante 429/5xx/408/transporte, con retroceso exponencial y `Retry-After` acotado; no reintenta POST que crean recursos (sesiones, anotaciones, marcadores, estanterías) ni `login`/`refresh`. Timeout por intento JSON 8 s, descargas 120 s, concurrencia 4. Un fallo transitorio del refresh ya no se presenta como «vuelve a enlazar».
+- **Cola durable de sesiones:** columnas `attempts/next_attempt_at/last_error/last_attempt_at` en `stats_session` (migración automática); `page_stats` confirma localmente y devuelve `watermark` aunque Grimmory falle; `MaintenanceWorker` drena con retroceso (15 s → 1 h), descarta errores permanentes (400/404/409/422) y reconcilia reintentos ambiguos contra `reading-sessions/book/{id}`. `link`/`unlink` cambian la época de cuenta para no publicar sesiones de otra cuenta. Progreso, estado/valoración y exchange siguen síncronos (respuesta autoritativa + bandeja del plugin).
+- **Índice y catálogo:** `ensure_index` con single-flight y stale-if-error; caché de catálogo por TTL (30 s por defecto, `0` la desactiva en pruebas) con lock y single-flight por clave para libros, listas, magic shelves y membresías; invalidación en escrituras del puente, `page_stats`, `link`/`unlink` y cambio de `library_version`.
+- **Backups y operación:** copia online SQLite al arrancar y cada 24 h (retención 7) en `/data/backups`, con `integrity_check`; CLI `python -m bridge.backup backup|verify|restore|list` (restaurar exige puente parado y `--yes`); `/healthz` con cola y último backup y 503 si el registro falla; servidor con timeout de socket, cola 32, cuerpo máximo configurable, rechazo de `Transfer-Encoding`, cabeceras de seguridad, `Server` sin versión de Python, parada ordenada con SIGTERM y WAL checkpoint; rutas EPUB confinadas a `/books`; Dockerfile con etiquetas, healthcheck por `BRIDGE_PORT` y `STOPSIGNAL`.
+
 Pendientes:
 
-1. **F6 (endurecimiento):** cola persistente, reintentos/retroceso, caché de catálogo si la biblioteca es grande, copia de seguridad del registro e imagen final.
-2. **Prueba en Kindle real:** flujo completo de apertura/suspensión, descarga desde catálogo, tablero y autoactualización.
-3. **Comprobación visual en noVNC:** tablero, estantes y descargas desde la UI de KOReader (validados por HTTP contra el puente y Grimmory). El tablero con el highlight del día sí se llegó a ver en v0.7.2.
-4. **Pendientes documentados (fuera de v0.8.0):** formatos alternativos y PDF (subrayados/marcadores) en `docs/plan-formatos-y-pdf.md`.
+1. **Prueba en Kindle real:** flujo completo de apertura/suspensión, descarga desde catálogo, tablero y autoactualización.
+2. **Comprobación visual en noVNC:** tablero, estantes y descargas desde la UI de KOReader (validados por HTTP contra el puente y Grimmory). El tablero con el highlight del día y «Hace un año» ya se vio en v0.8.1/v0.9.0.
+3. **Pendientes documentados (fuera de v0.8.0/v0.9.0):** formatos alternativos y PDF (subrayados/marcadores) en `docs/plan-formatos-y-pdf.md`.
 
 ## Anexos
 
