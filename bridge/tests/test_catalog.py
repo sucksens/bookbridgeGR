@@ -1,6 +1,7 @@
 """Pruebas del catálogo F4 del puente contra Grimmory falsa."""
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import os
@@ -100,7 +101,7 @@ class CatalogTestBase(unittest.TestCase):
 class CatalogTests(CatalogTestBase):
     def test_capabilities_and_root(self):
         info = self.service.version_info()
-        self.assertEqual(info["pluginVersion"], "0.7.0")
+        self.assertEqual(info["pluginVersion"], "0.7.1")
         cap = info["capabilities"]
         for name in ("catalogListsV2", "catalogPublishedSort", "catalogBooksQuery",
                      "catalogDeviceBooks", "catalogBulkManifest", "catalogDashboardSections"):
@@ -472,6 +473,34 @@ class CatalogTests(CatalogTestBase):
         out = self.service.catalog_manifest({"series": "Dune", "size": "5"})
         self.assertEqual([i["id"] for i in out["items"]], [1, 2])
 
+        # El cursor queda ligado a la consulta: otra consulta pide reiniciar.
+        other = self.service.catalog_manifest({"size": "2", "cursor": first["nextCursor"], "format": "epub"})
+        self.assertTrue(other["restartRequired"])
+        self.assertEqual(other["items"], [])
+        other = self.service.catalog_manifest({"size": "2", "cursor": first["nextCursor"], "author": "Frank Herbert"})
+        self.assertTrue(other["restartRequired"])
+        # La instantánea ordenada también: si cambia la membresía de la consulta
+        # sin cambiar library_version, el cursor viejo reinicia.
+        reading = self.service.catalog_manifest({"readStatus": "reading", "size": "1"})
+        self.assertEqual([i["id"] for i in reading["items"]], [1])
+        self.assertTrue(reading["hasNext"])
+        self.service.catalog_set_read_status(4, {"status": "unread"})
+        stale_filter = self.service.catalog_manifest({
+            "readStatus": "reading", "size": "1", "cursor": reading["nextCursor"]})
+        self.assertTrue(stale_filter["restartRequired"])
+        fresh = self.service.catalog_manifest({"readStatus": "reading", "size": "1"})
+        self.assertEqual([i["id"] for i in fresh["items"]], [1])
+        self.assertFalse(fresh["hasNext"])
+        self.assertFalse(fresh["restartRequired"])
+        self.assertEqual(fresh["manifestVersion"], manifest_version)
+        # Un cursor de la versión anterior (sin firma ni instantánea) reinicia.
+        legacy_cursor = base64.urlsafe_b64encode(
+            json.dumps({"v": manifest_version, "o": 2}).encode("utf-8")
+        ).decode("ascii").rstrip("=")
+        legacy = self.service.catalog_manifest({"cursor": legacy_cursor, "size": "2"})
+        self.assertTrue(legacy["restartRequired"])
+        self.assertEqual(legacy["items"], [])
+
         bad = self.service.catalog_manifest({"cursor": "no-es-cursor"})
         self.assertTrue(bad["restartRequired"])
         self.assertEqual(bad["items"], [])
@@ -481,6 +510,27 @@ class CatalogTests(CatalogTestBase):
         self.assertTrue(stale["restartRequired"])
         self.assertEqual(stale["manifestVersion"], "lv-otra")
         self.assertEqual(stale["items"], [])
+
+    def test_manifest_and_detail_only_expose_primary_file(self):
+        book = self.state.find_book(1)
+        book["alternativeFormats"] = [{
+            "id": 110, "bookId": 1, "fileName": "Dune.pdf", "filePath": "/books/Dune.pdf",
+            "bookType": "PDF", "extension": "pdf", "fileSizeKb": 3,
+        }]
+        manifest = self.service.catalog_manifest({"ids": "1", "size": "5"})
+        self.assertFalse(manifest["restartRequired"])
+        self.assertEqual([i["id"] for i in manifest["items"]], [1])
+        files = manifest["items"][0]["files"]
+        self.assertEqual(len(files), 1)
+        self.assertEqual(files[0]["id"], 10)
+        self.assertEqual(files[0]["format"], "epub")
+        self.assertEqual(files[0]["role"], "primary")
+        self.assertEqual(files[0]["sizeBytes"], len(self.contents[1]))
+        self.assertEqual(files[0]["fileHash"], partial_md5_bytes(self.contents[1]))
+        detail = self.service.catalog_book(1, {})
+        self.assertEqual([f["id"] for f in detail["files"]], [10])
+        # El formato alternativo sigue en metadatos, pero no se ofrece como archivo.
+        self.assertEqual(detail["formats"], ["epub", "pdf"])
 
     def test_dashboard_and_dashboard_sections(self):
         today = datetime.now(timezone.utc).date().isoformat()

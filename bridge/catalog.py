@@ -718,6 +718,11 @@ class Catalog:
         return summary
 
     # -------------------------------------------------------- manifiesto F5
+    MANIFEST_KEYS = (
+        "ids", "q", "readStatus", "format", "libraryId",
+        "collectionId", "smartScopeId", "author", "series", "seriesId",
+    )
+
     def _manifest_version(self) -> str:
         version = self.store.get_meta("library_version")
         if version:
@@ -727,9 +732,43 @@ class Catalog:
         except BridgeError:
             return "lv-empty"
 
+    @classmethod
+    def _manifest_query(cls, params: dict) -> dict:
+        query = {}
+        for key in cls.MANIFEST_KEYS:
+            raw = _text(params, key)
+            if raw == "":
+                continue
+            if key == "ids":
+                ids = sorted(set(_csv_ints(raw)))
+                query[key] = ",".join(str(i) for i in ids) if ids else raw
+            elif key in ("readStatus", "format"):
+                query[key] = raw.lower()
+            else:
+                query[key] = raw
+        return query
+
     @staticmethod
-    def _encode_cursor(version: str, offset: int) -> str:
-        raw = json.dumps({"v": version, "o": int(offset)}, separators=(",", ":")).encode("utf-8")
+    def _manifest_signature(query: dict) -> str:
+        raw = json.dumps(query, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+
+    @staticmethod
+    def _manifest_fingerprint(entries) -> str:
+        raw = ",".join(str(int(entry["id"])) for entry in entries)
+        return hashlib.sha256(raw.encode("ascii")).hexdigest()[:16]
+
+    @staticmethod
+    def _manifest_restart(version: str) -> dict:
+        return {"items": [], "hasNext": False, "nextCursor": None,
+                "manifestVersion": version, "restartRequired": True}
+
+    @staticmethod
+    def _encode_cursor(version: str, offset: int, signature: str, fingerprint: str) -> str:
+        raw = json.dumps(
+            {"v": version, "o": int(offset), "q": signature, "h": fingerprint},
+            separators=(",", ":"),
+        ).encode("utf-8")
         return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
 
     @staticmethod
@@ -740,61 +779,80 @@ class Catalog:
             if not isinstance(data, dict):
                 return None
             offset = data.get("o")
-            if not isinstance(offset, int) or offset < 0 or not isinstance(data.get("v"), str):
+            keys = (data.get("v"), data.get("q"), data.get("h"))
+            if (not isinstance(offset, int) or isinstance(offset, bool) or offset < 0
+                    or not all(isinstance(k, str) and k for k in keys)):
                 return None
-            return data["v"], offset
+            return keys[0], offset, keys[1], keys[2]
         except Exception:
             return None
+
+    def _manifest_entries(self, query: dict):
+        page_size = 2000
+        entries = []
+        offset = 0
+        while True:
+            page_query = dict(query)
+            page_query["offset"] = str(offset)
+            page_query["size"] = str(page_size)
+            page = self.books(page_query)
+            batch = page.get("items") or []
+            entries.extend(batch)
+            total = int(page.get("total") or 0)
+            offset += len(batch)
+            if not batch or offset >= total:
+                break
+        return entries
 
     def manifest(self, params: dict) -> dict:
         params = params if isinstance(params, dict) else {}
         version = self._manifest_version()
-        offset = 0
+        query = self._manifest_query(params)
+        signature = self._manifest_signature(query)
         cursor_text = _text(params, "cursor")
+        offset = 0
+        cursor_fingerprint = None
         if cursor_text:
             decoded = self._decode_cursor(cursor_text)
             if decoded is None:
-                return {"items": [], "hasNext": False, "nextCursor": None,
-                        "manifestVersion": version, "restartRequired": True}
-            cursor_version, offset = decoded
-            if cursor_version != version:
-                return {"items": [], "hasNext": False, "nextCursor": None,
-                        "manifestVersion": version, "restartRequired": True}
+                return self._manifest_restart(version)
+            cursor_version, offset, cursor_signature, cursor_fingerprint = decoded
+            if cursor_version != version or cursor_signature != signature:
+                return self._manifest_restart(version)
         size = _int(params, "size", 100) or 100
         size = max(1, min(size, 500))
-        query = dict(params)
-        query["offset"] = str(offset)
-        query["size"] = str(size)
-        query.pop("page", None)
-        page = self.books(query)
+        entries = self._manifest_entries(query)
+        fingerprint = self._manifest_fingerprint(entries)
+        if cursor_fingerprint is not None and cursor_fingerprint != fingerprint:
+            return self._manifest_restart(version)
+        page_entries = entries[offset:offset + size]
         books_by_id = {int(b["id"]): b for b in self._books()}
         items = []
-        for summary in page["items"]:
+        for summary in page_entries:
             book = books_by_id.get(int(summary["id"]))
             if not book:
                 continue
             item = dict(summary)
             item["files"] = self._manifest_files(book)
             items.append(item)
-        next_offset = offset + len(items)
-        has_next = bool(page.get("hasNext")) and len(items) > 0
+        next_offset = offset + len(page_entries)
+        has_next = bool(items) and next_offset < len(entries)
         return {
             "items": items,
             "hasNext": has_next,
-            "nextCursor": self._encode_cursor(version, next_offset) if has_next else None,
+            "nextCursor": self._encode_cursor(version, next_offset, signature, fingerprint)
+            if has_next else None,
             "manifestVersion": version,
             "restartRequired": False,
         }
 
     def _manifest_files(self, book: dict):
+        # Solo el archivo primario: es el único que /catalog/files/{id}/download
+        # puede servir con tamaño y hash exactos (los alternativos darían 404).
         primary = book.get("primaryFile")
-        files = []
         if isinstance(primary, dict) and primary.get("id") is not None:
-            files.append(self._file_descriptor(int(book["id"]), primary, "primary"))
-        for alt in book.get("alternativeFormats") or []:
-            if isinstance(alt, dict) and alt.get("id") is not None:
-                files.append(self._file_descriptor(int(book["id"]), alt, "content"))
-        return files
+            return [self._file_descriptor(int(book["id"]), primary, "primary")]
+        return []
 
     # ---------------------------------------------------------- secciones
     def section(self, section: str, params: dict) -> dict:
@@ -1168,9 +1226,6 @@ class Catalog:
         primary = detail.get("primaryFile")
         if isinstance(primary, dict) and primary.get("id") is not None:
             files.append(self._file_descriptor(book_id, primary, "primary"))
-        for alt in detail.get("alternativeFormats") or []:
-            if isinstance(alt, dict) and alt.get("id") is not None:
-                files.append(self._file_descriptor(book_id, alt, "content"))
 
         out = dict(summary)
         out.update({
