@@ -1,0 +1,287 @@
+"""Cliente de la API de Grimmory 3.7.0 para el puente bookbridgeGR."""
+from __future__ import annotations
+
+import hashlib
+import json
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+PARTIAL_MD5_OFFSETS = [0] + [1024 << (2 * i) for i in range(0, 11)]
+
+
+class NotLinkedError(Exception):
+    """No hay cuenta de Grimmory enlazada en el registro."""
+
+
+class GrimmoryError(Exception):
+    """Error hablando con Grimmory (transporte o respuesta no esperada)."""
+
+    def __init__(self, status: int, message: str, data=None):
+        super().__init__(message)
+        self.status = status
+        self.message = message
+        self.data = data
+
+
+class GrimmoryClient:
+    def __init__(self, store, config):
+        self.store = store
+        self.config = config
+        self._token_lock = threading.RLock()
+        self._access_token = None
+        self._access_expires_at = 0.0
+
+    # ------------------------------------------------------------- transporte
+    def _http(self, method: str, url: str, body=None, headers=None, raw=False):
+        data = None
+        hdrs = dict(headers or {})
+        if body is not None:
+            data = json.dumps(body).encode("utf-8")
+            hdrs.setdefault("Content-Type", "application/json")
+        hdrs.setdefault("Accept", "application/json")
+        req = urllib.request.Request(url, data=data, method=method, headers=hdrs)
+        try:
+            with urllib.request.urlopen(req, timeout=self.config.upstream_timeout) as resp:
+                payload = resp.read()
+                if raw:
+                    return resp.status, payload, dict(resp.headers)
+                return resp.status, self._decode(payload), dict(resp.headers)
+        except urllib.error.HTTPError as err:
+            payload = err.read()
+            if raw:
+                return err.code, payload, dict(err.headers)
+            return err.code, self._decode(payload), dict(err.headers)
+        except (urllib.error.URLError, TimeoutError, OSError) as err:
+            reason = getattr(err, "reason", err)
+            raise GrimmoryError(0, f"No se pudo conectar con Grimmory: {reason}")
+
+    @staticmethod
+    def _decode(payload):
+        if not payload:
+            return None
+        try:
+            return json.loads(payload)
+        except (ValueError, UnicodeDecodeError):
+            return payload[:500].decode("utf-8", "replace")
+
+    @staticmethod
+    def _message(data, default="Error de Grimmory"):
+        if isinstance(data, dict):
+            msg = data.get("message") or data.get("error")
+            if msg:
+                return str(msg)
+        if isinstance(data, str) and data:
+            return data
+        return default
+
+    # --------------------------------------------------------------- tokens
+    def _account(self):
+        account = self.store.get_account()
+        if not account:
+            raise NotLinkedError("No hay ninguna cuenta de Grimmory enlazada")
+        return account
+
+    def _refresh(self, stale_token=None) -> str:
+        with self._token_lock:
+            if (
+                self._access_token
+                and self._access_token != stale_token
+                and time.time() < self._access_expires_at
+            ):
+                return self._access_token
+            account = self._account()
+            refresh_token = self.store.get_refresh_token(self.config.secret)
+            status, data, _ = self._http(
+                "POST",
+                account["grimmory_url"].rstrip("/") + "/api/v1/auth/refresh",
+                {"refreshToken": refresh_token},
+            )
+            if status != 200 or not isinstance(data, dict) or "accessToken" not in data:
+                raise GrimmoryError(
+                    401,
+                    "No se pudo renovar la sesión con Grimmory; vuelve a enlazar la cuenta "
+                    f"({self._message(data, 'refresh rechazado')})",
+                    data,
+                )
+            if data.get("refreshToken"):
+                self.store.update_refresh_token(data["refreshToken"], self.config.secret)
+            self._access_token = data["accessToken"]
+            self._access_expires_at = time.time() + max(60, int(data.get("expires") or 7200) - 60)
+            return self._access_token
+
+    def _ensure_access(self) -> str:
+        with self._token_lock:
+            if self._access_token and time.time() < self._access_expires_at:
+                return self._access_token
+            return self._refresh()
+
+    def reset_tokens(self) -> None:
+        with self._token_lock:
+            self._access_token = None
+            self._access_expires_at = 0.0
+
+    # ---------------------------------------------------------------- enlace
+    def link(self, grimmory_url, username, password, koreader_username, koreader_password) -> dict:
+        """Enlaza la cuenta: login, credenciales KOReader y refresh token cifrado."""
+        base = self._normalize_url(grimmory_url)
+        status, data, _ = self._http(
+            "POST", base + "/api/v1/auth/login", {"username": username, "password": password}
+        )
+        if status != 200 or not isinstance(data, dict) or not data.get("accessToken"):
+            raise GrimmoryError(status if status else 502, self._message(data, "Credenciales de Grimmory rechazadas"), data)
+        access = data["accessToken"]
+        refresh = data.get("refreshToken")
+        if not refresh:
+            raise GrimmoryError(502, "Grimmory no devolvió refresh token", data)
+
+        auth = {"Authorization": "Bearer " + access}
+        # Crea o actualiza las credenciales KOReader de la cuenta (el plugin usa estas).
+        status, ko_user, _ = self._http(
+            "PUT", base + "/api/v1/koreader-users/me",
+            {"username": koreader_username, "password": koreader_password}, headers=auth,
+        )
+        if status != 200 or not isinstance(ko_user, dict) or not ko_user.get("passwordMD5"):
+            raise GrimmoryError(status if status else 502, self._message(ko_user, "No se pudieron guardar las credenciales KOReader"), ko_user)
+        status, err_body, _ = self._http(
+            "PATCH", base + "/api/v1/koreader-users/me/sync?enabled=true", headers=auth
+        )
+        if status not in (200, 204):
+            raise GrimmoryError(status if status else 502, self._message(err_body, "No se pudo habilitar la sincronización KOReader"), err_body)
+
+        self.store.save_account(
+            base, username, refresh, self.config.secret,
+            ko_user.get("username") or koreader_username,
+            ko_user["passwordMD5"].lower(),
+        )
+        self.store.clear_book_states()
+        with self._token_lock:
+            self._access_token = access
+            self._access_expires_at = time.time() + max(60, int(data.get("expires") or 7200) - 60)
+        return {"grimmory_url": base, "username": username,
+                "koreader_username": ko_user.get("username") or koreader_username}
+
+    @staticmethod
+    def _normalize_url(value: str) -> str:
+        url = (value or "").strip().rstrip("/")
+        parsed = urllib.parse.urlparse(url)
+        if parsed.scheme not in ("http", "https") or not parsed.netloc:
+            raise GrimmoryError(400, "La dirección de Grimmory debe empezar por http:// o https://")
+        return url
+
+    def unlink(self) -> None:
+        self.store.clear_account()
+        self.reset_tokens()
+
+    # ----------------------------------------------------------- API (JWT)
+    def request(self, method: str, path: str, body=None, headers=None, raw=False):
+        account = self._account()
+        base = account["grimmory_url"].rstrip("/")
+        url = path if path.startswith("http") else base + path
+        last_status, last_data, last_headers = 0, None, {}
+        for attempt in (0, 1):
+            token = self._ensure_access()
+            hdrs = {"Authorization": "Bearer " + token}
+            if headers:
+                hdrs.update(headers)
+            status, data, resp_headers = self._http(method, url, body, hdrs, raw=raw)
+            last_status, last_data, last_headers = status, data, resp_headers
+            if status == 401 and attempt == 0:
+                self._refresh(stale_token=token)
+                continue
+            break
+        return last_status, last_data, last_headers
+
+    def koreader_native(self, method: str, path: str, body=None):
+        account = self._account()
+        base = account["grimmory_url"].rstrip("/")
+        headers = {
+            "x-auth-user": account["koreader_username"],
+            "x-auth-key": account["koreader_password_md5"],
+        }
+        return self._http(method, base + path, body, headers)
+
+    def fetch_koreader_user(self):
+        status, data, _ = self.request("GET", "/api/v1/koreader-users/me")
+        if status == 200 and isinstance(data, dict) and data.get("passwordMD5"):
+            self.store.update_koreader_credentials(
+                data.get("username") or "", str(data["passwordMD5"]).lower()
+            )
+            return data
+        return None
+
+    def get_book(self, book_id: int):
+        status, data, _ = self.request("GET", f"/api/v1/books/{int(book_id)}")
+        if status != 200 or not isinstance(data, dict):
+            raise GrimmoryError(status if status else 502, self._message(data, f"Libro {book_id} no disponible"), data)
+        return data
+
+    def set_read_status(self, book_id: int, status: str) -> None:
+        code, data, _ = self.request(
+            "POST", "/api/v1/books/status", {"bookIds": [int(book_id)], "status": status}
+        )
+        if code != 200:
+            raise GrimmoryError(code if code else 502, self._message(data, "No se pudo guardar el estado"), data)
+
+    def set_personal_rating(self, book_id: int, rating: int) -> None:
+        code, data, _ = self.request(
+            "PUT", "/api/v1/books/personal-rating", {"ids": [int(book_id)], "rating": int(rating)}
+        )
+        if code != 200:
+            raise GrimmoryError(code if code else 502, self._message(data, "No se pudo guardar la valoración"), data)
+
+    def reset_personal_rating(self, book_id: int) -> None:
+        code, data, _ = self.request(
+            "POST", "/api/v1/books/reset-personal-rating", [int(book_id)]
+        )
+        if code != 200:
+            raise GrimmoryError(code if code else 502, self._message(data, "No se pudo borrar la valoración"), data)
+
+    # --------------------------------------------------------- catálogo/hash
+    def list_all_books(self):
+        books, seen = [], set()
+        path = "/api/v1/books/page?size=100"
+        for _ in range(500):
+            status, data, _ = self.request("GET", path)
+            if status != 200 or not isinstance(data, dict):
+                raise GrimmoryError(status if status else 502, self._message(data, "No se pudo listar la biblioteca"), data)
+            for item in data.get("content") or []:
+                book_id = item.get("id")
+                if book_id is not None and book_id not in seen:
+                    seen.add(book_id)
+                    books.append(item)
+            next_href = None
+            for link in data.get("links") or []:
+                if link.get("rel") == "next" and link.get("href"):
+                    next_href = link["href"]
+                    break
+            if not next_href:
+                break
+            path = next_href
+        return books
+
+    def content_range(self, book_id: int, start: int, end: int):
+        return self.request(
+            "GET", f"/api/v1/books/{int(book_id)}/content",
+            headers={"Range": f"bytes={start}-{end}"}, raw=True,
+        )
+
+    def partial_md5_content(self, book_id: int) -> str:
+        """MD5 parcial de KOReader calculado por HTTP Range (opción B3)."""
+        md5 = hashlib.md5()
+        for offset in PARTIAL_MD5_OFFSETS:
+            status, payload, _ = self.content_range(book_id, offset, offset + 1023)
+            if status == 416:
+                break
+            if status not in (200, 206):
+                raise GrimmoryError(status if status else 502, f"No se pudo leer el libro {book_id} (HTTP {status})")
+            if status == 200:
+                payload = payload[offset:offset + 1024]
+            if not payload:
+                break
+            md5.update(payload[:1024])
+            if len(payload) < 1024:
+                break
+        return md5.hexdigest()
