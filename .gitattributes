@@ -1,0 +1,12 @@
+# Normaliza los finales de línea al contenido del repositorio.
+* text=auto eol=lf
+*.sh text eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+# Binarios (biblioteca de pruebas excluida por .gitignore; por si se añade alguno)
+*.epub binary
+*.pdf binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.zip binary
