@@ -227,25 +227,31 @@ Verificado el 2026-12-23:
 | **Las 127 especificaciones del plugin original pasan** dentro de la imagen de KOReader | ejecución en contenedor; `pass=127 fail=0` |
 | Con la bifurcación F1, **128/128 pasan** (`pwsh tools/koreader/run-specs.ps1`) y KOReader carga `bookbridgegr.koplugin` sin `crash.log` | ejecución en contenedor |
 | KOReader busca plugins en `plugins/` y en `<KO_HOME>/plugins/`; no hay build de Windows | fuente de KOReader |
-| **F2**: el puente (`python:3.13-alpine`, 9 pruebas unitarias) se construye y corre por `docker compose --profile bridge up -d --build`; `/healthz` responde y la página `/` enlaza la cuenta | build, arranque y POST `/link` reales |
-| El puente enlazado sirve por HTTP real: `users/auth` (401 con clave mala, 200 con buena), `plugin/version` (`bookStateEditTimes`), `plugin/package` (zip de 690 KB), `match-check` (6/6 libros, `lv-82e27586b551599d`), `syncs/progress` ida y vuelta, `book-states` (estado y valoración; borrado con `ratingCleared`), `plugin/progress` masivo y `plugin/sweeps` | llamadas reales contra el contenedor y Grimmory |
+| **F2**: el puente (`python:3.13-alpine`) se construye y corre por `docker compose --profile bridge up -d --build`; `/healthz` responde y la página `/` enlaza la cuenta | build, arranque y POST `/link` reales |
+| El puente enlazado sirve por HTTP real: `users/auth` (401 con clave mala, 200 con buena), `plugin/version`, `plugin/package` (zip del plugin), `match-check` (6/6 libros, `lv-82e27586b551599d`), `syncs/progress` ida y vuelta, `book-states` (estado y valoración; borrado con `ratingCleared`), `plugin/progress` masivo y `plugin/sweeps` | llamadas reales contra el contenedor y Grimmory |
 | El índice hash por rangos (B3) reproduce `current_hash` en los 6 libros y sigue la paginación por cursor de `/books/page` | prueba unitaria y verificación directa |
 | El código del plugin no contiene `bookorbit` fuera de los textos legales (tras `v0.3.1`) | búsqueda en el árbol versionado |
+| **F3 — puente**: **26/26 pruebas** unitarias en verde; el plugin sigue en **128/128**; `plugin/version` anuncia `bookStateEditTimes`, `sidecarState`, `annotationPendingBooks`, `bookmarkSync` y versión de plugin 0.5.0 | `python -m unittest discover -s bridge/tests -v`, `tools\koreader\run-specs.ps1` |
+| **F3 — sesiones**: `POST /plugin/page-stats` responde `watermark`, deduplica reenvíos y crea sesiones en Grimmory (`202`) con duración, progreso y `page N of T`; una sesión real de KOReader de 120 s (libro 5) quedó registrada; la sesión sintética de prueba se borró después | llamadas reales contra Grimmory y consulta a `reading_sessions` |
+| **F3 — conversor**: coincide con el CFI real de Grimmory en progreso (`/body/DocFragment[17]/body/p[147]/text().254` ↔ `epubcfi(/6/34!/4/296:254)`) y traduce puntos, rangos y libros anidados con la misma semántica que crengine en KOReader (índices por hermanos, verificado ejecutando crengine en el contenedor de KOReader) | pruebas unitarias y sonda con `CreDocument` real |
+| **F3 — subrayados y marcadores**: contra Grimmory real, el puente sube un subrayado y un marcador (CFI y xpointer esperados), no rebota lo propio, detecta ediciones web como `edit`/`add`, acusa y confirma, adopta posiciones corregidas y claves locales de marcador, devuelve `pending: []` tras acusar y responde `positionIncompatible` a PDF; los datos de prueba se borraron (0 anotaciones, 0 marcadores) | llamadas HTTP reales al puente y a Grimmory; limpieza con `DELETE` |
 
 Sin comprobar todavía:
 
-- La sincronización desde la interfaz gráfica de KOReader en noVNC (los endpoints se probaron por HTTP; el plugin carga y KOReader arranca).
+- La sincronización desde la interfaz gráfica de KOReader en noVNC (el ciclo de subrayados y marcadores se validó por HTTP contra el puente y con crengine real; falta probarlo desde la UI).
 - Que Grimmory ignore las carpetas `*.sdr` que crea KOReader junto a los libros.
 - Reglas de acceso con usuarios no administradores, umbrales del límite de tasa, rango admitido de `personal_rating`.
 - El perfil Emulator en funcionamiento interactivo: menú de red (Wi-Fi simulado) y suspensión.
 
-## 10. Cómo probar la sincronización a mano (F2)
+## 10. Cómo probar la sincronización a mano (F2–F3)
 
 Con el stack levantado:
 
 ```bash
 docker compose --profile bridge --profile koreader up -d --build
 ```
+
+Si acabas de actualizar el puente o el plugin, reconstruye el puente y reinicia KOReader (`docker compose --profile bridge --profile koreader restart koreader`) para que cargue la versión 0.5.0.
 
 | Quién | Dónde | Credenciales |
 |---|---|---|
@@ -265,9 +271,15 @@ Pasos:
    - Web: <http://localhost:6060> → biblioteca **Pruebas** → abre el libro; el progreso de lectura aparece actualizado (y el estado pasa a «Leyendo»/READING).
    - Logs: `docker compose --profile bridge logs -f bridge` muestra `PUT /api/v1/koreader/syncs/progress` y `POST /api/v1/koreader/plugin/book-states`.
 7. Sentido inverso: en el lector web de Grimmory, avanza la lectura de ese mismo libro. En KOReader, cierra y vuelve a abrir el libro (con **Auto-sync** activado) o pulsa **Sync now** / **Check now** en la hoja «This book». Si el remoto va por delante aparece el aviso **Jump to …% / Stay here**; pulsa **Jump** para ir a la posición que guardó Grimmory.
+8. **Tiempo de lectura (F3):** tras leer unas páginas y cerrar o sincronizar, el plugin envía sus estadísticas por página (`POST /api/v1/koreader/plugin/page-stats`). El puente las convierte en sesiones y las publica en Grimmory (`POST /api/v1/reading-sessions`). Se ven en la web de Grimmory (estadísticas del libro) y por API/BD (`reading_sessions`).
+9. **Subrayados y marcadores (F3):** con el libro abierto, selecciona texto para crear un subrayado (con o sin nota) y crea un marcador (dogear). Pulsa **Sync now** o cierra el libro para que el plugin los intercambie. En Grimmory se consultan por API:
+   - `GET /api/v1/annotations/book/{id}` (con `Authorization: Bearer <token>`, el `cfi` generado y su texto/color/estilo/nota);
+   - `GET /api/v1/bookmarks/book/{id}` (el marcador con su `cfi` y título).
+   Editar el color, el estilo o la nota de una anotación o el título de un marcador desde Grimmory y volver a sincronizar en KOReader hace el camino inverso (`toApply.edit`/`toApply.add` en los logs del puente). Borrar en KOReader y sincronizar borra en Grimmory, y al revés llega como `toApply.delete`.
 
-Notas de F2:
+Notas de F2–F3:
 
-- Se sincronizan **progreso** y **estado/valoración**. Las estadísticas de lectura, subrayados y marcadores llegan en F3; evita crear subrayados en esta prueba (el plugin intentaría subirlos y el puente aún responde 404).
-- La hora de las sesiones/estado que se registren en Grimmory se calcula con la zona `TZ` del compose (`Etc/UTC` por defecto).
-- Si algo no responde: `docker compose --profile bridge --profile koreader ps` y `docker compose --profile bridge --profile koreader logs --tail 50 koreader`.
+- Se sincronizan **progreso**, **estado/valoración**, **sesiones de lectura**, **subrayados** y **marcadores**. Los subrayados y marcadores solo aplican a EPUB: en PDF u otros formatos el puente responde `positionIncompatible` y el plugin los deja fuera sin fallar.
+- Los subrayados se intercambian al abrir el libro, al sincronizar y en el barrido; si Grimmory no tiene el libro en el índice hash (porque cambió el archivo), no se empareja.
+- La hora de las sesiones/estado que se registren en Grimmory se calcula con la zona `TZ` del compose (`Etc/UTC` por defecto). Las anotaciones creadas en la web toman su fecha de `createdAt` de Grimmory.
+- Si algo no responde: `docker compose --profile bridge --profile koreader ps` y `docker compose --profile bridge --profile koreader logs --tail 50 koreader` (y `bridge`).

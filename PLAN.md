@@ -3,7 +3,7 @@
 > Plugin de KOReader para Grimmory 3.7.0 mediante un puente externo · **manera B (API)**
 > Versión 2 · 2026-12-23 · Uso personal
 >
-> **Estado:** entorno Docker levantado, **Fase 0**, **Fase 1** (bifurcación y renombrado del plugin, `v0.3.1`, 128/128) y **Fase 2** (puente `bookbridgeGR`: enlace, índice hash, progreso y estado/valoración) completadas el 2026-12-23. Resultados en `docs/entorno-local.md` §9, `koreader-plugin/README.md` y `bridge/README.md`. Siguiente: F3 (estadísticas, subrayados y marcadores).
+> **Estado:** entorno Docker levantado y **fases 0–3** completadas el 2026-12-23: **F0** entorno, **F1** bifurcación y renombrado del plugin (`v0.3.1`, 128/128), **F2** puente `bookbridgeGR` (enlace, índice hash, progreso y estado/valoración) y **F3** (`v0.5.0`): estadísticas de lectura como sesiones, conversor xpointer ↔ CFI, intercambio bidireccional de subrayados y marcadores con acuses y capacidades. Resultados en `docs/entorno-local.md` §9, `koreader-plugin/README.md` y `bridge/README.md`. Siguiente: F4 (catálogo).
 
 ## 0. Decisiones tomadas y resumen
 
@@ -200,8 +200,8 @@ Los subrayados de Grimmory se identifican por un **CFI** (lector web); el plugin
 
 - **Implementación (F2):** el puente está escrito en **Python 3.13, solo biblioteca estándar**; no reutiliza las clases Java de Grimmory.
 - **Progreso:** no necesita conversor propio. El puente reenvía el xpointer al endpoint kosync nativo de Grimmory, que convierte xpointer → CFI al guardar y CFI → xpointer al espejar el progreso del lector web (validado en F2).
-- **Subrayados (F3):** aquí sí hace falta un conversor propio xpointer ↔ CFI (Grimmory no lo expone por API). Opciones: portar `CfiConverter`/`EpubCfiService` a Python o delegar en un pequeño ayudante JVM que use el jar de Grimmory. Decisión en F3; coste estimado +2–4 días si se porta.
-- Acceso al EPUB: el volumen `./libros_pruebas:/books:ro` que ya monta el compose, o descarga por API con caché en disco.
+- **Subrayados (F3, decidido e implementado):** conversor propio portado a Python (`bridge/epubcfi.py`) desde las clases Java de Grimmory (`CfiConverter`/`CfiParser`/`EpubCfiService`), con `xml.etree` en lugar de jsoup. Se lee el EPUB del volumen `/books` o, si no está, se descarga por API. Hallazgo al validar contra crengine real: los `[N]` de un xpointer cuentan hermanos del mismo tag bajo su padre (no es el N-ésimo tag del documento, como asumía el último segmento indexado de Grimmory); el port implementa la semántica de crengine. Los rangos se escriben como CFI estándar de tres tramos (`P,S,E`) y se lee también la forma heredada de dos tramos.
+- Acceso al EPUB: el volumen `./libros_pruebas:/books:ro` que ya monta el compose, o descarga por API con caché en memoria.
 
 Si la conversión falla para un libro, se responde `positionIncompatible` y ese libro sigue solo con progreso por porcentaje.
 
@@ -274,7 +274,7 @@ No se empareja por título y autor sin verificar el hash: un emparejamiento equi
 ### 7.4 De masivo a individual, idempotencia y cola
 
 - La API solo tiene endpoints individuales. El puente reparte cada lote en llamadas con concurrencia baja (2–4), tiempo de espera y reintentos con retroceso ante 5xx y 429.
-- Lo que no necesita respuesta inmediata (estadísticas, subida de anotaciones) se encola de forma persistente y se responde enseguida al plugin; lo que sí (estado, progreso) se resuelve en la llamada.
+- En F2/F3 las peticiones del plugin (progreso, estado, `page-stats`, intercambio de subrayados y marcadores) se resuelven de forma síncrona contra Grimmory, con deduplicación y túmulos en el registro para que los reintentos sean idempotentes. La cola persistente con reintentos en segundo plano queda para F6 (endurecimiento).
 - La idempotencia la pone el registro del puente: Grimmory no la ofrece.
 
 ### 7.5 Límites conocidos
@@ -404,11 +404,18 @@ Tomadas al cerrar F2:
 - **Progreso:** vía endpoint kosync nativo de Grimmory, sin conversor propio en F2.
 - **Entorno de KOReader:** imagen Docker validada (AppImage extraído + noVNC).
 
+Tomadas al cerrar F3:
+
+- **Conversor xpointer ↔ CFI para subrayados:** portado a Python en `bridge/epubcfi.py` (sin ayudante JVM); semántica de índices por hermanos validada contra crengine.
+- **Sesiones de lectura:** agrupación por hueco de 300 s, descarte de sesiones de menos de 30 s, deduplicación por clave natural y reintento de sesiones no enviadas.
+- **Subrayados y marcadores:** enlaces persistentes con túmulos; los borrados del dispositivo se infieren con `keysComplete`; el acuse verificado manda (los sidecar cerrados sin verificar se reenvían); los acuses de marcador adoptan la clave local del dispositivo; PDF y libros no compatibles responden `positionIncompatible`.
+- **Capacidades anunciadas:** `bookStateEditTimes`, `sidecarState`, `annotationPendingBooks`, `bookmarkSync`. No se anuncia `annotationExchangeLongText` (Grimmory limita el texto a 5000 caracteres).
+
 Pendientes:
 
-1. **Conversor xpointer ↔ CFI para subrayados (F3):** ¿portar a Python o pequeño ayudante JVM con el jar de Grimmory?
-2. **«Quiero leer» (F4):** ¿se asocia a una estantería por nombre, o se oculta?
-3. **Reseñas personales:** Grimmory no las tiene; se responderá `reviewNoteSet: false` en F2/F3.
+1. **«Quiero leer» (F4):** ¿se asocia a una estantería por nombre, o se oculta?
+2. **Reseñas personales:** Grimmory no las tiene; se responde `reviewNoteSet: false`.
+3. **Catálogo (F4):** endpoints de listas, ficha, descargas, miniaturas, `read-status` y `rating`; hoy `catalog/root` devuelve secciones vacías.
 
 ## Anexos
 
