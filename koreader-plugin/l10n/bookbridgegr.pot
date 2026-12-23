@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: bookbridgegr.koplugin\n"
 "Report-Msgid-Bugs-To: https://github.com/bookbridgegr/bookbridgegr/issues\n"
-"POT-Creation-Date: 2026-12-23 04:16+0000\n"
+"POT-Creation-Date: 2026-12-23 21:30+0000\n"
 "Language: \n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -225,19 +225,23 @@ msgstr ""
 msgid "%1h %2m"
 msgstr ""
 
-#: bookbridgegr_board_data.lua bookbridgegr_catalog_util.lua bookbridgegr_menu_ui.lua
+#: bookbridgegr_board_data.lua bookbridgegr_catalog_util.lua
+#: bookbridgegr_menu_ui.lua
 msgid "just now"
 msgstr ""
 
-#: bookbridgegr_board_data.lua bookbridgegr_catalog_util.lua bookbridgegr_menu_ui.lua
+#: bookbridgegr_board_data.lua bookbridgegr_catalog_util.lua
+#: bookbridgegr_menu_ui.lua
 msgid "%1 min ago"
 msgstr ""
 
-#: bookbridgegr_board_data.lua bookbridgegr_catalog_util.lua bookbridgegr_menu_ui.lua
+#: bookbridgegr_board_data.lua bookbridgegr_catalog_util.lua
+#: bookbridgegr_menu_ui.lua
 msgid "%1 h ago"
 msgstr ""
 
-#: bookbridgegr_board_data.lua bookbridgegr_catalog_util.lua bookbridgegr_menu_ui.lua
+#: bookbridgegr_board_data.lua bookbridgegr_catalog_util.lua
+#: bookbridgegr_menu_ui.lua
 msgid "yesterday"
 msgstr ""
 
@@ -625,7 +629,8 @@ msgstr ""
 #: bookbridgegr_board_decor.lua bookbridgegr_board_widgets.lua
 #: bookbridgegr_catalog_board.lua bookbridgegr_catalog_detail.lua
 #: bookbridgegr_detail_view.lua bookbridgegr_download_sheet.lua
-#: bookbridgegr_list_data.lua bookbridgegr_list_view.lua bookbridgegr_text_pages.lua
+#: bookbridgegr_list_data.lua bookbridgegr_list_view.lua
+#: bookbridgegr_text_pages.lua
 msgid "%1 of %2"
 msgstr ""
 
@@ -669,7 +674,8 @@ msgstr[1] ""
 msgid "Open"
 msgstr ""
 
-#: bookbridgegr_board_decor.lua bookbridgegr_catalog.lua bookbridgegr_list_data.lua
+#: bookbridgegr_board_decor.lua bookbridgegr_catalog.lua
+#: bookbridgegr_list_data.lua
 msgid "%1 book"
 msgid_plural "%1 books"
 msgstr[0] ""
@@ -847,8 +853,9 @@ msgstr ""
 msgid "Discover"
 msgstr ""
 
-#: bookbridgegr_board_edit.lua bookbridgegr_board_widgets.lua bookbridgegr_catalog.lua
-#: bookbridgegr_catalog_lists.lua bookbridgegr_catalog_util.lua
+#: bookbridgegr_board_edit.lua bookbridgegr_board_widgets.lua
+#: bookbridgegr_catalog.lua bookbridgegr_catalog_lists.lua
+#: bookbridgegr_catalog_util.lua
 msgid "Recently added"
 msgstr ""
 
@@ -857,7 +864,7 @@ msgid "The newest books in your library"
 msgstr ""
 
 #: bookbridgegr_board_edit.lua
-msgid "One library, collection, SmartScope, author or series"
+msgid "One library, collection, magic shelf, author or series"
 msgstr ""
 
 #: bookbridgegr_board_edit.lua
@@ -871,8 +878,8 @@ msgstr ""
 #: bookbridgegr_board_edit.lua bookbridgegr_board_store.lua
 #: bookbridgegr_board_widgets.lua bookbridgegr_catalog_board.lua
 #: bookbridgegr_catalog_detail.lua bookbridgegr_catalog_lists.lua
-#: bookbridgegr_detail_data.lua bookbridgegr_main_menu.lua bookbridgegr_menu_sheet.lua
-#: bookbridgegr_settings_page.lua
+#: bookbridgegr_detail_data.lua bookbridgegr_main_menu.lua
+#: bookbridgegr_menu_sheet.lua bookbridgegr_settings_page.lua
 msgid "Library"
 msgstr ""
 
@@ -880,15 +887,15 @@ msgstr ""
 msgid "Every series"
 msgstr ""
 
-#: bookbridgegr_board_edit.lua bookbridgegr_board_widgets.lua bookbridgegr_catalog.lua
-#: bookbridgegr_catalog_lists.lua bookbridgegr_list_pages.lua
-#: bookbridgegr_menu_sheet.lua
+#: bookbridgegr_board_edit.lua bookbridgegr_board_widgets.lua
+#: bookbridgegr_catalog.lua bookbridgegr_catalog_lists.lua
+#: bookbridgegr_list_pages.lua bookbridgegr_menu_sheet.lua
 msgid "Series"
 msgstr ""
 
-#: bookbridgegr_board_edit.lua bookbridgegr_board_widgets.lua bookbridgegr_catalog.lua
-#: bookbridgegr_catalog_lists.lua bookbridgegr_list_pages.lua
-#: bookbridgegr_menu_sheet.lua
+#: bookbridgegr_board_edit.lua bookbridgegr_board_widgets.lua
+#: bookbridgegr_catalog.lua bookbridgegr_catalog_lists.lua
+#: bookbridgegr_list_pages.lua bookbridgegr_menu_sheet.lua
 msgid "Authors"
 msgstr ""
 
@@ -896,9 +903,10 @@ msgstr ""
 msgid "Every author"
 msgstr ""
 
-#: bookbridgegr_board_edit.lua bookbridgegr_board_widgets.lua bookbridgegr_catalog.lua
-#: bookbridgegr_catalog_detail.lua bookbridgegr_detail_data.lua
-#: bookbridgegr_list_pages.lua bookbridgegr_menu_sheet.lua
+#: bookbridgegr_board_edit.lua bookbridgegr_board_widgets.lua
+#: bookbridgegr_catalog.lua bookbridgegr_catalog_detail.lua
+#: bookbridgegr_detail_data.lua bookbridgegr_list_pages.lua
+#: bookbridgegr_menu_sheet.lua
 msgid "Collections"
 msgstr ""
 
@@ -906,22 +914,23 @@ msgstr ""
 msgid "Your collections"
 msgstr ""
 
-#: bookbridgegr_board_edit.lua bookbridgegr_board_widgets.lua bookbridgegr_catalog.lua
-#: bookbridgegr_list_pages.lua bookbridgegr_menu_sheet.lua
-msgid "SmartScopes"
+#: bookbridgegr_board_edit.lua bookbridgegr_board_widgets.lua
+#: bookbridgegr_catalog.lua bookbridgegr_list_pages.lua
+#: bookbridgegr_menu_sheet.lua
+msgid "Magic shelves"
 msgstr ""
 
 #: bookbridgegr_board_edit.lua
-msgid "Your saved SmartScopes"
+msgid "Your saved magic shelves"
 msgstr ""
 
 #: bookbridgegr_board_edit.lua
 msgid "Books on this device, and space left"
 msgstr ""
 
-#: bookbridgegr_board_edit.lua bookbridgegr_board_widgets.lua bookbridgegr_catalog.lua
-#: bookbridgegr_catalog_lists.lua bookbridgegr_detail_view.lua
-#: bookbridgegr_menu_sheet.lua
+#: bookbridgegr_board_edit.lua bookbridgegr_board_widgets.lua
+#: bookbridgegr_catalog.lua bookbridgegr_catalog_lists.lua
+#: bookbridgegr_detail_view.lua bookbridgegr_menu_sheet.lua
 msgid "On device"
 msgstr ""
 
@@ -1130,7 +1139,8 @@ msgstr ""
 msgid "Stats"
 msgstr ""
 
-#: bookbridgegr_board_edit.lua bookbridgegr_catalog_lists.lua bookbridgegr_main_menu.lua
+#: bookbridgegr_board_edit.lua bookbridgegr_catalog_lists.lua
+#: bookbridgegr_main_menu.lua
 msgid "Device"
 msgstr ""
 
@@ -1163,7 +1173,7 @@ msgid "Pick where its books come from"
 msgstr ""
 
 #: bookbridgegr_board_edit.lua
-msgid "A library, collection or SmartScope"
+msgid "A library, collection or magic shelf"
 msgstr ""
 
 #: bookbridgegr_board_edit.lua
@@ -1216,8 +1226,8 @@ msgstr ""
 msgid "Insights"
 msgstr ""
 
-#: bookbridgegr_board_ui.lua bookbridgegr_board_widgets.lua bookbridgegr_menu_sheet.lua
-#: bookbridgegr_status_page.lua
+#: bookbridgegr_board_ui.lua bookbridgegr_board_widgets.lua
+#: bookbridgegr_menu_sheet.lua bookbridgegr_status_page.lua
 msgid "Offline"
 msgstr ""
 
@@ -1502,8 +1512,8 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: bookbridgegr_board_widgets.lua
-msgid "scope"
-msgid_plural "scopes"
+msgid "magic shelf"
+msgid_plural "magic shelves"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -1517,9 +1527,9 @@ msgstr[1] ""
 msgid "%1 GB free"
 msgstr ""
 
-#: bookbridgegr_board_widgets.lua bookbridgegr_bulk_sheet.lua bookbridgegr_catalog.lua
-#: bookbridgegr_catalog_bulk_download.lua bookbridgegr_catalog_lists.lua
-#: bookbridgegr_list_pages.lua
+#: bookbridgegr_board_widgets.lua bookbridgegr_bulk_sheet.lua
+#: bookbridgegr_catalog.lua bookbridgegr_catalog_bulk_download.lua
+#: bookbridgegr_catalog_lists.lua bookbridgegr_list_pages.lua
 msgid "Books"
 msgstr ""
 
@@ -1686,10 +1696,10 @@ msgstr ""
 msgid "Could not draw this widget."
 msgstr ""
 
-#: bookbridgegr_book_peek.lua bookbridgegr_bulk_sheet.lua bookbridgegr_catalog.lua
-#: bookbridgegr_catalog_bulk_download.lua bookbridgegr_catalog_util.lua
-#: bookbridgegr_catalog_widgets.lua bookbridgegr_detail_data.lua
-#: bookbridgegr_waiting_sheet.lua
+#: bookbridgegr_book_peek.lua bookbridgegr_bulk_sheet.lua
+#: bookbridgegr_catalog.lua bookbridgegr_catalog_bulk_download.lua
+#: bookbridgegr_catalog_util.lua bookbridgegr_catalog_widgets.lua
+#: bookbridgegr_detail_data.lua bookbridgegr_waiting_sheet.lua
 msgid "Untitled"
 msgstr ""
 
@@ -1808,8 +1818,9 @@ msgstr ""
 msgid "This device"
 msgstr ""
 
-#: bookbridgegr_book_sheet.lua bookbridgegr_catalog.lua bookbridgegr_main_menu.lua
-#: bookbridgegr_settings_page.lua bookbridgegr_sync_sheet.lua main.lua
+#: bookbridgegr_book_sheet.lua bookbridgegr_catalog.lua
+#: bookbridgegr_main_menu.lua bookbridgegr_settings_page.lua
+#: bookbridgegr_sync_sheet.lua bookbridgegr_text_pages.lua main.lua
 msgid "bookbridgeGR"
 msgstr ""
 
@@ -1869,11 +1880,13 @@ msgstr ""
 msgid "Not matched yet"
 msgstr ""
 
-#: bookbridgegr_book_sheet.lua bookbridgegr_menu_sheet.lua bookbridgegr_status_page.lua
+#: bookbridgegr_book_sheet.lua bookbridgegr_menu_sheet.lua
+#: bookbridgegr_status_page.lua
 msgid "Syncing…"
 msgstr ""
 
-#: bookbridgegr_book_sheet.lua bookbridgegr_main_menu.lua bookbridgegr_settings_page.lua
+#: bookbridgegr_book_sheet.lua bookbridgegr_main_menu.lua
+#: bookbridgegr_settings_page.lua
 msgid "Open bookbridgeGR"
 msgstr ""
 
@@ -2067,7 +2080,8 @@ msgstr ""
 msgid "bookbridgeGR login failed. Check your KOReader credentials."
 msgstr ""
 
-#: bookbridgegr_catalog.lua bookbridgegr_main_menu.lua bookbridgegr_signin_page.lua
+#: bookbridgegr_catalog.lua bookbridgegr_main_menu.lua
+#: bookbridgegr_signin_page.lua
 msgid "Could not reach the bookbridgeGR server: %1"
 msgstr ""
 
@@ -2108,7 +2122,7 @@ msgid "No collections yet."
 msgstr ""
 
 #: bookbridgegr_catalog.lua
-msgid "No SmartScopes yet."
+msgid "No magic shelves yet."
 msgstr ""
 
 #: bookbridgegr_catalog.lua
@@ -2192,8 +2206,8 @@ msgstr ""
 msgid "Title, author, series or ISBN"
 msgstr ""
 
-#: bookbridgegr_catalog.lua bookbridgegr_catalog_lists.lua bookbridgegr_catalog_util.lua
-#: bookbridgegr_detail_view.lua
+#: bookbridgegr_catalog.lua bookbridgegr_catalog_lists.lua
+#: bookbridgegr_catalog_util.lua bookbridgegr_detail_view.lua
 msgid "All"
 msgstr ""
 
@@ -3001,7 +3015,7 @@ msgid "No series on this device"
 msgstr ""
 
 #: bookbridgegr_catalog_lists.lua
-msgid "Connect to see your libraries, collections and scopes."
+msgid "Connect to see your libraries, collections and magic shelves."
 msgstr ""
 
 #: bookbridgegr_catalog_lists.lua
@@ -3219,8 +3233,8 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: bookbridgegr_catalog_lists.lua
-msgid "%1 scope"
-msgid_plural "%1 scopes"
+msgid "%1 magic shelf"
+msgid_plural "%1 magic shelves"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -3707,7 +3721,8 @@ msgstr ""
 msgid "Downloading"
 msgstr ""
 
-#: bookbridgegr_detail_view.lua bookbridgegr_list_pages.lua bookbridgegr_text_pages.lua
+#: bookbridgegr_detail_view.lua bookbridgegr_list_pages.lua
+#: bookbridgegr_text_pages.lua
 msgid "Back"
 msgstr ""
 
@@ -3767,7 +3782,8 @@ msgstr ""
 msgid "Next: Book %1, %2"
 msgstr ""
 
-#: bookbridgegr_detail_view.lua bookbridgegr_list_data.lua bookbridgegr_list_pages.lua
+#: bookbridgegr_detail_view.lua bookbridgegr_list_data.lua
+#: bookbridgegr_list_pages.lua
 msgid "%1 of %2 read"
 msgstr ""
 
@@ -3938,8 +3954,8 @@ msgstr ""
 msgid "Technical details"
 msgstr ""
 
-#: bookbridgegr_dialog_ui.lua bookbridgegr_download_sheet.lua bookbridgegr_main_menu.lua
-#: bookbridgegr_signin_page.lua
+#: bookbridgegr_dialog_ui.lua bookbridgegr_download_sheet.lua
+#: bookbridgegr_main_menu.lua bookbridgegr_signin_page.lua
 msgid "Cancel"
 msgstr ""
 
@@ -4494,8 +4510,8 @@ msgstr ""
 msgid "No server address"
 msgstr ""
 
-#: bookbridgegr_main_menu.lua bookbridgegr_menu_sheet.lua bookbridgegr_settings_page.lua
-#: bookbridgegr_status_page.lua
+#: bookbridgegr_main_menu.lua bookbridgegr_menu_sheet.lua
+#: bookbridgegr_settings_page.lua bookbridgegr_status_page.lua
 msgid "Not signed in"
 msgstr ""
 
@@ -4511,8 +4527,14 @@ msgstr ""
 msgid "Not reachable"
 msgstr ""
 
-#: bookbridgegr_main_menu.lua bookbridgegr_menu_sheet.lua bookbridgegr_settings_page.lua
+#: bookbridgegr_main_menu.lua bookbridgegr_menu_sheet.lua
+#: bookbridgegr_settings_page.lua
 msgid "Settings"
+msgstr ""
+
+#: bookbridgegr_main_menu.lua bookbridgegr_settings_page.lua
+#: bookbridgegr_text_pages.lua
+msgid "About & legal notices"
 msgstr ""
 
 #: bookbridgegr_main_menu.lua
@@ -4547,7 +4569,8 @@ msgstr ""
 msgid "Rechecking"
 msgstr ""
 
-#: bookbridgegr_main_menu.lua bookbridgegr_menu_sheet.lua bookbridgegr_sweep.lua
+#: bookbridgegr_main_menu.lua bookbridgegr_menu_sheet.lua
+#: bookbridgegr_sweep.lua
 msgid "Starting"
 msgstr ""
 
@@ -4772,11 +4795,11 @@ msgid "At startup"
 msgstr ""
 
 #: bookbridgegr_settings_page.lua
-msgid "bookbridgeGR is home"
+msgid "File browser first"
 msgstr ""
 
 #: bookbridgegr_settings_page.lua
-msgid "File browser first"
+msgid "bookbridgeGR is home"
 msgstr ""
 
 #: bookbridgegr_settings_page.lua
@@ -4938,19 +4961,19 @@ msgid "Stay"
 msgstr ""
 
 #: bookbridgegr_settings_page.lua
-msgid "bookbridgeGR is ahead"
-msgstr ""
-
-#: bookbridgegr_settings_page.lua
 msgid "Read further elsewhere"
 msgstr ""
 
 #: bookbridgegr_settings_page.lua
-msgid "bookbridgeGR is behind"
+msgid "bookbridgeGR is ahead"
 msgstr ""
 
 #: bookbridgegr_settings_page.lua
 msgid "This device read further"
+msgstr ""
+
+#: bookbridgegr_settings_page.lua
+msgid "bookbridgeGR is behind"
 msgstr ""
 
 #: bookbridgegr_settings_page.lua
@@ -5087,6 +5110,14 @@ msgstr ""
 
 #: bookbridgegr_settings_page.lua
 msgid "Version %1 is ready, you have %2"
+msgstr ""
+
+#: bookbridgegr_settings_page.lua
+msgid "Legal notices"
+msgstr ""
+
+#: bookbridgegr_settings_page.lua
+msgid "Attribution, license and changes in this fork"
 msgstr ""
 
 #: bookbridgegr_settings_page.lua bookbridgegr_shortcut.lua
@@ -5368,11 +5399,11 @@ msgid "bookbridgeGR sign-in failed"
 msgstr ""
 
 #: bookbridgegr_sweep.lua
-msgid "bookbridgeGR is not reachable"
+msgid "Check the connection and try again."
 msgstr ""
 
 #: bookbridgegr_sweep.lua
-msgid "Check the connection and try again."
+msgid "bookbridgeGR is not reachable"
 msgstr ""
 
 #: bookbridgegr_sweep.lua
@@ -5400,19 +5431,19 @@ msgid "highlights"
 msgstr ""
 
 #: bookbridgegr_sweep.lua
-msgid "bookbridgeGR sync: reading local library (%1)"
-msgstr ""
-
-#: bookbridgegr_sweep.lua
 msgid "Reading library"
 msgstr ""
 
 #: bookbridgegr_sweep.lua
-msgid "bookbridgeGR sync: matching books..."
+msgid "bookbridgeGR sync: reading local library (%1)"
 msgstr ""
 
 #: bookbridgegr_sweep.lua
 msgid "Matching books"
+msgstr ""
+
+#: bookbridgegr_sweep.lua
+msgid "bookbridgeGR sync: matching books..."
 msgstr ""
 
 #: bookbridgegr_sweep.lua
@@ -5424,11 +5455,11 @@ msgid "Reading data %1/%2"
 msgstr ""
 
 #: bookbridgegr_sweep.lua
-msgid "bookbridgeGR sync: checking books (%1/%2)"
+msgid "Checking %1/%2"
 msgstr ""
 
 #: bookbridgegr_sweep.lua
-msgid "Checking %1/%2"
+msgid "bookbridgeGR sync: checking books (%1/%2)"
 msgstr ""
 
 #: bookbridgegr_sweep.lua
@@ -5556,11 +5587,11 @@ msgid "Restart now"
 msgstr ""
 
 #: bookbridgegr_update_sheet.lua
-msgid "bookbridgeGR %1"
+msgid "The update did not finish"
 msgstr ""
 
 #: bookbridgegr_update_sheet.lua
-msgid "The update did not finish"
+msgid "bookbridgeGR %1"
 msgstr ""
 
 #: bookbridgegr_update_sheet.lua

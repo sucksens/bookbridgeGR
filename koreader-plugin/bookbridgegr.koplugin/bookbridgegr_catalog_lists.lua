@@ -1159,7 +1159,7 @@ local function offlineEmptyModel(kind, context, query, filtered)
         return { icon = "layers-2", title = _("No series on this device"), body = _("Connect to see every series in your library."), action = connect }
     end
     if kind == "shelves" then
-        return { icon = "library", title = _("No shelves on this device"), body = _("Connect to see your libraries, collections and scopes."), action = connect }
+        return { icon = "library", title = _("No shelves on this device"), body = _("Connect to see your libraries, collections and magic shelves."), action = connect }
     end
     return { icon = "bo-device", title = _("None of these books are on this device"), body = _("Connect to see the whole list."), action = connect }
 end
@@ -1325,7 +1325,7 @@ function CatalogLists:listHeaderText(kind, context)
         local parts = {
             T(_.ngettext("%1 library", "%1 libraries", libraries), libraries),
             T(_.ngettext("%1 collection", "%1 collections", collections), collections),
-            T(_.ngettext("%1 scope", "%1 scopes", scopes), scopes),
+            T(_.ngettext("%1 magic shelf", "%1 magic shelves", scopes), scopes),
         }
         if context.dashboard_source_index then
             return { title = _("Pick a shelf"), sub = _("Its books become a shelf on Home") }

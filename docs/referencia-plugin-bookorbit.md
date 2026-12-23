@@ -115,6 +115,8 @@ Contrato de descarga (`P/bookorbit_api.lua:506-526`): código 200 obligatorio; s
 
 Claves que el plugin emite: `page, size, sort (title|author|series|published|recently_added|recently_updated|recently_read), order, readStatus (unread|reading|finished), format, libraryId, collectionId, smartScopeId, author, series | seriesId, q, ids, offset, buckets, excludeIds (solo POST)`.
 
+`smart-scopes`, `smartScopeId`, `smartScopes` y `smartScopeIds` son identificadores heredados del protocolo de BookOrbit y no cambian. Desde v0.7.2 la interfaz del plugin los llama «Magic shelves», el nombre que Grimmory da a sus filtros guardados, y el puente los sirve con las magic shelves de Grimmory.
+
 Respuesta: `items: [libro]`, `page`, `size`, `total`, `offset`, `hasNext`, `buckets`, `authorSummary?: {id, name, hasPhoto, description, birthYear}`, `seriesSummary?: {total, finished, reading, bookCount}`.
 
 Campos de resumen de libro leídos en cualquier sitio: `id, title, authors:[string], seriesId?, seriesName?, seriesIndex?, progressPercentage (0..100), lastReadAt, readStatus, rating?, formats:[string], hasCover, coverVersion?, updatedAt, addedAt, libraryId?, publishedDate?, publishedYear?, isbn13?, isbn10?, collections?, seriesMembers?, finishedOn?`. Una serie se trae **página a página hasta alcanzar `total`**.

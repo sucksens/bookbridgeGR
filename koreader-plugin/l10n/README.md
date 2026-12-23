@@ -63,7 +63,11 @@ with the template, and any text editor can do the rest.
   translations: a month on its own ("November") and a month inside a date ("24 November") are
   separate entries, so languages that change the month there (Russian uses the genitive, Spanish
   lower case) can.
-- Product names stay in English: bookbridgeGR, KOReader, SmartScopes, Kobo.
+- Product names stay in English: bookbridgeGR, KOReader, Kobo.
+- *Magic shelves* is not a product name: it is what Grimmory calls its saved filters
+  (the wire identifiers `smart-scopes` and `smartScopeId` keep the old name). Translate
+  it as the Grimmory web app does: es «Estantes mágicos», de «Magische Regale»,
+  it «Scaffali magici», ru «Умные полки».
 - Space is tight on e-reader screens. Prefer the shorter wording, and check long strings on a device.
 - Do not add links, domains or HTML that the English does not have, and do not use the em dash
   (U+2014); use a hyphen, colon or comma.

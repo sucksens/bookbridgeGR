@@ -66,7 +66,7 @@ BoardStore.SHELVES = {
 }
 
 -- The key a shelf's books are stored under: its source, plus the filter for
--- shelves that show one library, collection, SmartScope, author or series.
+-- shelves that show one library, collection, magic shelf, author or series.
 function BoardStore.shelfKey(props)
     props = props or {}
     local source = props.source or "random"

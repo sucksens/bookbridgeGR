@@ -192,7 +192,7 @@ assertEqual(catalog.settings.catalog_dashboard_cache.boardShelves["recently-adde
 catalog = newCatalog{ names = { collections = true } }
 _, context = catalog:dashboardRoot()
 assertEqual(requests[2], "names:collections:4", "the collections link fetches four names")
-assertEqual(count("names:"), 1, "SmartScope names are not fetched when no link shows them")
+assertEqual(count("names:"), 1, "Magic shelf names are not fetched when no link shows them")
 assertEqual(#context.dashboard.boardNames.collections, 1, "non-string titles are dropped")
 catalog = newCatalog{ names = { collections = true }, names_error = 500, cache = { boardNames = { collections = { "Winter Reads" } } } }
 _, context = catalog:dashboardRoot()

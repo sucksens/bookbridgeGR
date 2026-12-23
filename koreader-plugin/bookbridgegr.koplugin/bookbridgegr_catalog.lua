@@ -973,7 +973,7 @@ end
 function bookbridgeGRCatalog:emptyEntriesText(section)
     if section == "libraries" then return _("No libraries you can access.") end
     if section == "collections" then return _("No collections yet.") end
-    if section == "smart-scopes" then return _("No SmartScopes yet.") end
+    if section == "smart-scopes" then return _("No magic shelves yet.") end
     if section == "authors" then return _("No authors found.") end
     if section == "series" then return _("No series found.") end
     return _("Nothing here yet.")
@@ -1129,13 +1129,13 @@ end
 function bookbridgeGRCatalog:titleForSection(section)
     if section == "libraries" then return _("Libraries") end
     if section == "collections" then return _("Collections") end
-    if section == "smart-scopes" then return _("SmartScopes") end
+    if section == "smart-scopes" then return _("Magic shelves") end
     if section == "authors" then return _("Authors") end
     if section == "series" then return _("Series") end
     return _("bookbridgeGR")
 end
 
--- A library, collection or SmartScope carries no sort, so it opens in the one
+-- A library, collection or magic shelf carries no sort, so it opens in the one
 -- the user last picked; an author's books and a series keep their own.
 function bookbridgeGRCatalog:paramsForEntry(section, entry)
     local params = {}

@@ -1,5 +1,5 @@
 -- The sort and direction a user picks for a list of books are remembered, and
--- the library, libraries, collections and SmartScopes open in them after a
+-- the library, libraries, collections and Magic shelves open in them after a
 -- restart. Continue reading, a series and an author's books keep their own
 -- order, and a profile that never picked a sort keeps opening A-Z.
 --

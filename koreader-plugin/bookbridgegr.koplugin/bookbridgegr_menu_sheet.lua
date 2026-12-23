@@ -30,7 +30,7 @@ local NAV = {
     { link = "authors", icon = "feather", label = function() return _("Authors") end, count = "authors" },
     { link = "series", icon = "layers-2", label = function() return _("Series") end, count = "series" },
     { link = "collections", icon = "folder-open", label = function() return _("Collections") end, count = "collections" },
-    { link = "scopes", icon = "aperture", label = function() return _("SmartScopes") end, count = "scopes" },
+    { link = "scopes", icon = "aperture", label = function() return _("Magic shelves") end, count = "scopes" },
     { link = "device", icon = "tablet", label = function() return _("On device") end, count = "device" },
 }
 

@@ -70,9 +70,9 @@ assertEqual(migrated_one.schemaVersion, DashboardSections.SCHEMA_VERSION, "norma
 local migrated_scope = DashboardSections.normalize({
     { type = "smart-scope", smartScopeId = 4, smartScopeName = "Sci-fi" },
 })
-assertEqual(migrated_scope[1].type, "stats", "a stored SmartScope row still restores Stats")
-assertEqual(migrated_scope[3].type, "random", "an obsolete SmartScope row degrades to Discover in its own slot")
-assertEqual(migrated_scope[4].type, "browse", "a stored SmartScope row still restores Browse")
+assertEqual(migrated_scope[1].type, "stats", "a stored magic shelf row still restores Stats")
+assertEqual(migrated_scope[3].type, "random", "an obsolete magic shelf row degrades to Discover in its own slot")
+assertEqual(migrated_scope[4].type, "browse", "a stored magic shelf row still restores Browse")
 
 local migrated_two = DashboardSections.normalize({
     { type = "want-to-read" },

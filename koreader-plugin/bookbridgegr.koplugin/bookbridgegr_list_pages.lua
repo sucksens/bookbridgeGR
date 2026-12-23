@@ -92,7 +92,7 @@ function Pages.shelvesLayout(m, f)
     for _i, group in ipairs({
         { _("Libraries"), "library", m.libraries or {} },
         { _("Collections"), "folder-open", m.collections or {} },
-        { _("SmartScopes"), "aperture", m.scopes or {} },
+        { _("Magic shelves"), "aperture", m.scopes or {} },
     }) do
         if not m.offline or #group[3] > 0 then
             table.insert(groups, group)

@@ -881,8 +881,8 @@ msgid "The newest books in your library"
 msgstr "Самые новые книги в вашей библиотеке"
 
 #: bookbridgegr_board_edit.lua
-msgid "One library, collection, SmartScope, author or series"
-msgstr "Библиотека, коллекция, SmartScope, автор или серия"
+msgid "One library, collection, magic shelf, author or series"
+msgstr "Библиотека, коллекция, умная полка, автор или серия"
 
 #: bookbridgegr_board_edit.lua
 msgid "Shelf from your library"
@@ -932,12 +932,12 @@ msgstr "Ваши коллекции"
 
 #: bookbridgegr_board_edit.lua bookbridgegr_board_widgets.lua bookbridgegr_catalog.lua
 #: bookbridgegr_list_pages.lua bookbridgegr_menu_sheet.lua
-msgid "SmartScopes"
-msgstr "SmartScopes"
+msgid "Magic shelves"
+msgstr "Умные полки"
 
 #: bookbridgegr_board_edit.lua
-msgid "Your saved SmartScopes"
-msgstr "Ваши сохранённые SmartScopes"
+msgid "Your saved magic shelves"
+msgstr "Ваши сохранённые умные полки"
 
 #: bookbridgegr_board_edit.lua
 msgid "Books on this device, and space left"
@@ -1187,8 +1187,8 @@ msgid "Pick where its books come from"
 msgstr "Выберите источник книг"
 
 #: bookbridgegr_board_edit.lua
-msgid "A library, collection or SmartScope"
-msgstr "Библиотека, коллекция или SmartScope"
+msgid "A library, collection or magic shelf"
+msgstr "Библиотека, коллекция или умная полка"
 
 #: bookbridgegr_board_edit.lua
 msgid "An author"
@@ -1541,12 +1541,12 @@ msgstr[2] "коллекций"
 msgstr[3] "коллекции"
 
 #: bookbridgegr_board_widgets.lua
-msgid "scope"
-msgid_plural "scopes"
-msgstr[0] "область"
-msgstr[1] "области"
-msgstr[2] "областей"
-msgstr[3] "области"
+msgid "magic shelf"
+msgid_plural "magic shelves"
+msgstr[0] "умная полка"
+msgstr[1] "умные полки"
+msgstr[2] "умных полок"
+msgstr[3] "умной полки"
 
 #: bookbridgegr_board_widgets.lua
 msgid "book here"
@@ -2140,8 +2140,8 @@ msgid "No collections yet."
 msgstr "Коллекций пока нет."
 
 #: bookbridgegr_catalog.lua
-msgid "No SmartScopes yet."
-msgstr "SmartScopes пока нет."
+msgid "No magic shelves yet."
+msgstr "Умных полок пока нет."
 
 #: bookbridgegr_catalog.lua
 msgid "No authors found."
@@ -3175,12 +3175,12 @@ msgstr[2] "%1 коллекций"
 msgstr[3] "%1 коллекции"
 
 #: bookbridgegr_catalog_lists.lua
-msgid "%1 scope"
-msgid_plural "%1 scopes"
-msgstr[0] "%1 область"
-msgstr[1] "%1 области"
-msgstr[2] "%1 областей"
-msgstr[3] "%1 области"
+msgid "%1 magic shelf"
+msgid_plural "%1 magic shelves"
+msgstr[0] "%1 умная полка"
+msgstr[1] "%1 умные полки"
+msgstr[2] "%1 умных полок"
+msgstr[3] "%1 умной полки"
 
 #: bookbridgegr_catalog_lists.lua
 msgid "Its books become a shelf on Home"

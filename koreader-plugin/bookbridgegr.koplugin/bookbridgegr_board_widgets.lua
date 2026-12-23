@@ -1075,7 +1075,7 @@ local LINKS = {
     authors = { "feather", function() return _("Authors") end, function(d) return d.counts.authors end, function(n) return _.ngettext("author", "authors", n) end },
     collections = { "folder-open", function() return _("Collections") end, function(d) return d.counts.collections end,
         function(n) return _.ngettext("collection", "collections", n) end },
-    scopes = { "aperture", function() return _("SmartScopes") end, function(d) return d.counts.scopes end, function(n) return _.ngettext("scope", "scopes", n) end },
+    scopes = { "aperture", function() return _("Magic shelves") end, function(d) return d.counts.scopes end, function(n) return _.ngettext("magic shelf", "magic shelves", n) end },
     device = { "tablet", function() return _("On device") end, function(d) return d.counts.device end,
         function(n) return _.ngettext("book here", "books here", n) end },
     search = { "search", function() return _("Search") end, function() return nil end, function() return "" end },

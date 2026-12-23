@@ -855,8 +855,8 @@ msgid "The newest books in your library"
 msgstr "Los libros más nuevos de tu biblioteca"
 
 #: bookbridgegr_board_edit.lua
-msgid "One library, collection, SmartScope, author or series"
-msgstr "Una biblioteca, colección, SmartScope, autor o serie"
+msgid "One library, collection, magic shelf, author or series"
+msgstr "Una biblioteca, colección, estante mágico, autor o serie"
 
 #: bookbridgegr_board_edit.lua
 msgid "Shelf from your library"
@@ -906,12 +906,12 @@ msgstr "Tus colecciones"
 
 #: bookbridgegr_board_edit.lua bookbridgegr_board_widgets.lua bookbridgegr_catalog.lua
 #: bookbridgegr_list_pages.lua bookbridgegr_menu_sheet.lua
-msgid "SmartScopes"
-msgstr "SmartScopes"
+msgid "Magic shelves"
+msgstr "Estantes mágicos"
 
 #: bookbridgegr_board_edit.lua
-msgid "Your saved SmartScopes"
-msgstr "Tus SmartScopes guardados"
+msgid "Your saved magic shelves"
+msgstr "Tus estantes mágicos guardados"
 
 #: bookbridgegr_board_edit.lua
 msgid "Books on this device, and space left"
@@ -1161,8 +1161,8 @@ msgid "Pick where its books come from"
 msgstr "Elegir de dónde vienen sus libros"
 
 #: bookbridgegr_board_edit.lua
-msgid "A library, collection or SmartScope"
-msgstr "Una biblioteca, colección o SmartScope"
+msgid "A library, collection or magic shelf"
+msgstr "Una biblioteca, colección o estante mágico"
 
 #: bookbridgegr_board_edit.lua
 msgid "An author"
@@ -1495,10 +1495,10 @@ msgstr[0] "colección"
 msgstr[1] "colecciones"
 
 #: bookbridgegr_board_widgets.lua
-msgid "scope"
-msgid_plural "scopes"
-msgstr[0] "alcance"
-msgstr[1] "alcances"
+msgid "magic shelf"
+msgid_plural "magic shelves"
+msgstr[0] "estante mágico"
+msgstr[1] "estantes mágicos"
 
 #: bookbridgegr_board_widgets.lua
 msgid "book here"
@@ -2082,8 +2082,8 @@ msgid "No collections yet."
 msgstr "Aún no hay colecciones."
 
 #: bookbridgegr_catalog.lua
-msgid "No SmartScopes yet."
-msgstr "Aún no hay SmartScopes."
+msgid "No magic shelves yet."
+msgstr "Aún no hay estantes mágicos."
 
 #: bookbridgegr_catalog.lua
 msgid "No authors found."
@@ -3099,10 +3099,10 @@ msgstr[0] "%1 colección"
 msgstr[1] "%1 colecciones"
 
 #: bookbridgegr_catalog_lists.lua
-msgid "%1 scope"
-msgid_plural "%1 scopes"
-msgstr[0] "%1 alcance"
-msgstr[1] "%1 alcances"
+msgid "%1 magic shelf"
+msgid_plural "%1 magic shelves"
+msgstr[0] "%1 estante mágico"
+msgstr[1] "%1 estantes mágicos"
 
 #: bookbridgegr_catalog_lists.lua
 msgid "Its books become a shelf on Home"

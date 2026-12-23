@@ -118,16 +118,16 @@ local f = package.loaded["bookbridgegr_list_view"].frame(screen.w, screen.h)
 local model = { offline = true, libraries = shelves("library", 2), collections = {}, scopes = shelves("scope", 1), empty_shelves = 4 }
 local layout = Pages.shelvesLayout(model, f)
 assertEqual(#layout.groups, 2, "offline a group with nothing here is left out")
-assertEqual(layout.groups[1][1] .. layout.groups[2][1], "LibrariesSmartScopes", "the others stay in order")
+assertEqual(layout.groups[1][1] .. layout.groups[2][1], "LibrariesMagic shelves", "the others stay in order")
 assertEqual(layout.row_h, px(68), "rows keep their offline height")
 assertEqual(layout.note_h, px(48), "with room for a line about the rest")
 local NOTE = "4 more shelves have no books on this device"
-assertEqual(says(Pages.shelvesBody(model, f)), "Libraries 2|library1|library2|SmartScopes 1|scope1|" .. NOTE, "which says how many there are")
+assertEqual(says(Pages.shelvesBody(model, f)), "Libraries 2|library1|library2|Magic shelves 1|scope1|" .. NOTE, "which says how many there are")
 model.empty_shelves = 1
 assertEqual(texts(Pages.shelvesBody(model, f))[6], "1 more shelf has no books on this device", "or that there is one")
 model.empty_shelves = 0
 assertEqual(Pages.shelvesLayout(model, f).note_h, 0, "with every shelf here no room is taken")
-assertEqual(says(Pages.shelvesBody(model, f)), "Libraries 2|library1|library2|SmartScopes 1|scope1", "and nothing is said")
+assertEqual(says(Pages.shelvesBody(model, f)), "Libraries 2|library1|library2|Magic shelves 1|scope1", "and nothing is said")
 
 -- Over several pages: the line closes the last one, and no page is too tall.
 model = { offline = true, libraries = shelves("library", 3), collections = shelves("collection", 40), scopes = {}, empty_shelves = 4 }
@@ -147,7 +147,7 @@ width_dp = 900
 model = { offline = true, libraries = {}, collections = shelves("collection", 2), scopes = shelves("scope", 2), empty_shelves = 1 }
 layout = Pages.shelvesLayout(model, f)
 assertEqual(layout.groups[layout.pages[1][1][1].section][1], "Collections", "a wide page starts with the first group there is")
-assertEqual(layout.groups[layout.pages[1][2][1].section][1], "SmartScopes", "and sets the next beside it")
+assertEqual(layout.groups[layout.pages[1][2][1].section][1], "Magic shelves", "and sets the next beside it")
 width_dp = 640
 model = { offline = true, libraries = {}, collections = {}, scopes = {}, empty_shelves = 5 }
 assertEqual(says(Pages.shelvesBody(model, f)), "5 more shelves have no books on this device", "without any shelf the line is all there is")
@@ -157,7 +157,7 @@ model = { libraries = shelves("library", 2), collections = {}, scopes = shelves(
 layout = Pages.shelvesLayout(model, f)
 assertEqual(#layout.groups .. "/" .. layout.note_h, "3/0", "online every group has its place")
 assertEqual(layout.row_h, px(72), "at the usual row height")
-assertEqual(says(Pages.shelvesBody(model, f)), "Libraries 2|library1|library2|Collections 0|SmartScopes 1|scope1", "an empty one with its heading")
+assertEqual(says(Pages.shelvesBody(model, f)), "Libraries 2|library1|library2|Collections 0|Magic shelves 1|scope1", "an empty one with its heading")
 width_dp = 900
 layout = Pages.shelvesLayout(model, f)
 assertEqual(#layout.pages[1][1] .. "/" .. #layout.pages[1][2], "1/2", "and a wide page has libraries left, the others right")

@@ -855,8 +855,8 @@ msgid "The newest books in your library"
 msgstr "Die neuesten Bücher in Ihrer Bibliothek"
 
 #: bookbridgegr_board_edit.lua
-msgid "One library, collection, SmartScope, author or series"
-msgstr "Eine Bibliothek, Sammlung, ein Smart Scope, Autor oder eine Reihe"
+msgid "One library, collection, magic shelf, author or series"
+msgstr "Eine Bibliothek, Sammlung, ein magisches Regal, Autor oder eine Reihe"
 
 #: bookbridgegr_board_edit.lua
 msgid "Shelf from your library"
@@ -906,12 +906,12 @@ msgstr "Ihre Sammlungen"
 
 #: bookbridgegr_board_edit.lua bookbridgegr_board_widgets.lua bookbridgegr_catalog.lua
 #: bookbridgegr_list_pages.lua bookbridgegr_menu_sheet.lua
-msgid "SmartScopes"
-msgstr "Smart Scopes"
+msgid "Magic shelves"
+msgstr "Magische Regale"
 
 #: bookbridgegr_board_edit.lua
-msgid "Your saved SmartScopes"
-msgstr "Ihre gespeicherten Smart Scopes"
+msgid "Your saved magic shelves"
+msgstr "Ihre gespeicherten magischen Regale"
 
 #: bookbridgegr_board_edit.lua
 msgid "Books on this device, and space left"
@@ -1161,8 +1161,8 @@ msgid "Pick where its books come from"
 msgstr "Wählen Sie, woher die Bücher stammen"
 
 #: bookbridgegr_board_edit.lua
-msgid "A library, collection or SmartScope"
-msgstr "Eine Bibliothek, Sammlung oder ein Smart Scope"
+msgid "A library, collection or magic shelf"
+msgstr "Eine Bibliothek, Sammlung oder ein magisches Regal"
 
 #: bookbridgegr_board_edit.lua
 msgid "An author"
@@ -1495,10 +1495,10 @@ msgstr[0] "Sammlung"
 msgstr[1] "Sammlungen"
 
 #: bookbridgegr_board_widgets.lua
-msgid "scope"
-msgid_plural "scopes"
-msgstr[0] "Smart Scope"
-msgstr[1] "Smart Scopes"
+msgid "magic shelf"
+msgid_plural "magic shelves"
+msgstr[0] "magisches Regal"
+msgstr[1] "magische Regale"
 
 #: bookbridgegr_board_widgets.lua
 msgid "book here"
@@ -2082,8 +2082,8 @@ msgid "No collections yet."
 msgstr "Noch keine Sammlungen."
 
 #: bookbridgegr_catalog.lua
-msgid "No SmartScopes yet."
-msgstr "Noch keine Smart Scopes."
+msgid "No magic shelves yet."
+msgstr "Noch keine magischen Regale."
 
 #: bookbridgegr_catalog.lua
 msgid "No authors found."
@@ -3091,10 +3091,10 @@ msgstr[0] "%1 Sammlung"
 msgstr[1] "%1 Sammlungen"
 
 #: bookbridgegr_catalog_lists.lua
-msgid "%1 scope"
-msgid_plural "%1 scopes"
-msgstr[0] "%1 Smart Scope"
-msgstr[1] "%1 Smart Scopes"
+msgid "%1 magic shelf"
+msgid_plural "%1 magic shelves"
+msgstr[0] "%1 magisches Regal"
+msgstr[1] "%1 magische Regale"
 
 #: bookbridgegr_catalog_lists.lua
 msgid "Its books become a shelf on Home"

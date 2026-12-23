@@ -135,7 +135,7 @@ end
 assertEqual(matching({ libraryId = 2 }), "4,5", "by library")
 assertEqual(matching({ libraryId = "2" }), "4,5", "also as text, as a saved request has it")
 assertEqual(matching({ collectionId = 7 }), "1,2", "by collection")
-assertEqual(matching({ smartScopeId = 9 }), "1,5", "by smart scope")
+assertEqual(matching({ smartScopeId = 9 }), "1,5", "by magic shelf")
 assertEqual(matching({ author = "Neil Gaiman" }), "5", "by any of its authors")
 assertEqual(matching({ author = "neil" }), "", "but by the whole name")
 assertEqual(matching({ format = "MOBI" }), "4", "by any of its formats")

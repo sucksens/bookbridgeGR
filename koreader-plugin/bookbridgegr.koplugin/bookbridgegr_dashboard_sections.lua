@@ -3,7 +3,7 @@ The old four-slot dashboard setting, and how a shelf's source is fetched.
 
 The widget board replaced the four configurable slots. Their stored value is
 still read once, so shelves a reader picked through a catalog list (one
-library, collection, SmartScope, author or series) carry over onto the board;
+library, collection, magic shelf, author or series) carry over onto the board;
 see BoardEdit:boardMigrateLegacyShelves. The source routing below is what
 every board shelf uses to fetch its books.
 ]]

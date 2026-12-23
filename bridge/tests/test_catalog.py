@@ -101,7 +101,7 @@ class CatalogTestBase(unittest.TestCase):
 class CatalogTests(CatalogTestBase):
     def test_capabilities_and_root(self):
         info = self.service.version_info()
-        self.assertEqual(info["pluginVersion"], "0.7.1")
+        self.assertEqual(info["pluginVersion"], "0.7.2")
         cap = info["capabilities"]
         for name in ("catalogListsV2", "catalogPublishedSort", "catalogBooksQuery",
                      "catalogDeviceBooks", "catalogBulkManifest", "catalogDashboardSections"):

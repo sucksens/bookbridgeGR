@@ -169,7 +169,7 @@ sizes = { 3, 6, 4 }
 layout = ListData.shelfPages(sizes, wide)
 assertEqual(#layout.pages, 1, "a few shelves fit one wide page")
 assertEqual(#layout.pages[1][1], 1, "Libraries have the left column")
-assertEqual(#layout.pages[1][2], 2, "Collections and SmartScopes share the right")
+assertEqual(#layout.pages[1][2], 2, "Collections and Magic shelves share the right")
 assertAllShownOnce(layout, sizes, "wide fit")
 
 -- Empty sections keep their heading and never break the flow.

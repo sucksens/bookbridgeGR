@@ -47,12 +47,12 @@ BoardEdit.LIBRARY = {
     { type = "shelf", name = function() return _("Up next in series") end, desc = function() return _("The next book in each series you read") end, sizes = { "L", "XL" }, tab = "library", props = { source = "up-next-in-series" } },
     { type = "shelf", name = function() return _("Discover") end, desc = function() return _("A shuffle of your library") end, sizes = { "XL", "L" }, tab = "library", props = { source = "random", shuffle = true } },
     { type = "shelf", name = function() return _("Recently added") end, desc = function() return _("The newest books in your library") end, sizes = { "XL", "L" }, tab = "library", props = { source = "recently-added" } },
-    { type = "shelf", name = function() return _("Shelf from your library") end, desc = function() return _("One library, collection, SmartScope, author or series") end, sizes = { "XL", "L" }, tab = "library", pick = true, props = { source = "random" } },
+    { type = "shelf", name = function() return _("Shelf from your library") end, desc = function() return _("One library, collection, magic shelf, author or series") end, sizes = { "XL", "L" }, tab = "library", pick = true, props = { source = "random" } },
     { type = "link", name = function() return _("Library") end, desc = function() return _("All your books") end, sizes = { "S" }, tab = "library", props = { link = "library" } },
     { type = "link", name = function() return _("Series") end, desc = function() return _("Every series") end, sizes = { "S" }, tab = "library", props = { link = "series" } },
     { type = "link", name = function() return _("Authors") end, desc = function() return _("Every author") end, sizes = { "S" }, tab = "library", props = { link = "authors" } },
     { type = "link", name = function() return _("Collections") end, desc = function() return _("Your collections") end, sizes = { "S" }, tab = "library", props = { link = "collections" } },
-    { type = "link", name = function() return _("SmartScopes") end, desc = function() return _("Your saved SmartScopes") end, sizes = { "S" }, tab = "library", props = { link = "scopes" } },
+    { type = "link", name = function() return _("Magic shelves") end, desc = function() return _("Your saved magic shelves") end, sizes = { "S" }, tab = "library", props = { link = "scopes" } },
     { type = "link", name = function() return _("On device") end, desc = function() return _("Books on this device, and space left") end, sizes = { "S" }, tab = "device", props = { link = "device" } },
     { type = "link", name = function() return _("Search") end, desc = function() return _("Search your library") end, sizes = { "S" }, tab = "library", props = { link = "search" } },
     { type = "clock", name = function() return _("Clock") end, desc = function() return _("Time and date, each minute") end, sizes = { "S", "M" }, tab = "device", chrome = "ink" },
@@ -326,7 +326,7 @@ function BoardEdit:boardPickShelfSource()
         title = _("Show a shelf of"),
         sub = _("Pick where its books come from"),
         rows = {
-            { icon = "library", label = _("A library, collection or SmartScope"), opens = true, run = function()
+            { icon = "library", label = _("A library, collection or magic shelf"), opens = true, run = function()
                 self:loadShelves({ dashboard_source_index = "board" })
             end },
             { icon = "user", label = _("An author"), opens = true, run = function()
@@ -409,7 +409,7 @@ function BoardEdit:boardResetAll()
 end
 
 -- Shelves a reader picked for the old four-slot dashboard (one library,
--- collection, SmartScope, author or series) carry over onto the board once it
+-- collection, magic shelf, author or series) carry over onto the board once it
 -- has started, on the first page with room for them. The old setting is then
 -- dropped, so this runs once. Returns true when it ran.
 function BoardEdit:boardMigrateLegacyShelves()
