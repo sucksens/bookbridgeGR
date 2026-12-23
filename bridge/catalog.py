@@ -433,7 +433,7 @@ class Catalog:
     def _book_sessions_until(self, book_id: int, target, tz):
         sessions = []
         for page in range(100):
-            data = self._call(self.client.reading_sessions_book, book_id, page, 200)
+            data = self._call(self.client.reading_sessions_book, book_id, page, 100)
             content = data.get("content") if isinstance(data, dict) else None
             if not isinstance(content, list) or not content:
                 break

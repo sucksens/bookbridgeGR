@@ -9,7 +9,7 @@ Uso personal. Proyecto en construcción: ver `PLAN.md`.
 | Pieza | Dónde | Estado |
 |---|---|---|
 | Plugin de KOReader | `koreader-plugin/bookbridgegr.koplugin/` | F1 hecha: bifurcación, renombrado, atribución (128/128 pruebas) |
-| Puente | `bridge/` | F2–F5 hechas (v0.8.0): enlace de cuenta, índice hash, progreso, estado/valoración, sesiones de lectura, subrayados, marcadores, catálogo completo, tablero completo (highlight, mapa de calor, «hace un año») y manifiesto masivo |
+| Puente | `bridge/` | F2–F5 hechas (v0.8.1): enlace de cuenta, índice hash, progreso, estado/valoración, sesiones de lectura, subrayados, marcadores, catálogo completo, tablero completo (highlight, mapa de calor, «hace un año») y manifiesto masivo |
 | Entorno local (Docker Compose) | `docker-compose.yml`, `tools/koreader/` | F0 validada; puente incluido en el perfil `bridge` |
 
 - **Manera B**: el puente habla con la API REST de Grimmory y con sus endpoints kosync nativos. No escribe en la base de datos.

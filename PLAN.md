@@ -3,7 +3,7 @@
 > Plugin de KOReader para Grimmory 3.7.0 mediante un puente externo · **manera B (API)**
 > Versión 2 · 2026-12-23 · Uso personal
 >
-> **Estado:** entorno Docker levantado y **fases 0–5** completadas el 2026-12-23: **F0** entorno, **F1** bifurcación y renombrado del plugin (`v0.3.1`, 128/128), **F2** puente `bookbridgeGR` (enlace, índice hash, progreso y estado/valoración), **F3** (`v0.5.2`): estadísticas de lectura como sesiones, conversor xpointer ↔ CFI, intercambio bidireccional de subrayados y marcadores con acuses y capacidades; **F4** (`v0.6.0`): catálogo completo (raíz, listas con orden/filtros/búsqueda, secciones de autores/series/estanterías, `books/device`, ficha, descargas, miniaturas/fotos y cambios de estado/valoración); y **F5** (`v0.8.0`): manifiesto paginado por cursor y tablero completo (`dashboard`, `discover`, `sections`, highlight del día, mapa de calor, «hace un año», zona horaria de `TZ`). Resultados en `docs/entorno-local.md` §9, `koreader-plugin/README.md` y `bridge/README.md`. Siguiente: F6 (endurecimiento), prueba en Kindle real y, cuando se retomen, formatos alternativos y PDF (`docs/plan-formatos-y-pdf.md`).
+> **Estado:** entorno Docker levantado y **fases 0–5** completadas el 2026-12-23: **F0** entorno, **F1** bifurcación y renombrado del plugin (`v0.3.1`, 128/128), **F2** puente `bookbridgeGR` (enlace, índice hash, progreso y estado/valoración), **F3** (`v0.5.2`): estadísticas de lectura como sesiones, conversor xpointer ↔ CFI, intercambio bidireccional de subrayados y marcadores con acuses y capacidades; **F4** (`v0.6.0`): catálogo completo (raíz, listas con orden/filtros/búsqueda, secciones de autores/series/estanterías, `books/device`, ficha, descargas, miniaturas/fotos y cambios de estado/valoración); y **F5** (`v0.8.1`): manifiesto paginado por cursor y tablero completo (`dashboard`, `discover`, `sections`, highlight del día, mapa de calor, «hace un año», zona horaria de `TZ`). Resultados en `docs/entorno-local.md` §9, `koreader-plugin/README.md` y `bridge/README.md`. Siguiente: F6 (endurecimiento), prueba en Kindle real y, cuando se retomen, formatos alternativos y PDF (`docs/plan-formatos-y-pdf.md`).
 
 ## 0. Decisiones tomadas y resumen
 
@@ -431,6 +431,7 @@ Tomadas al cerrar F5:
   - **`yearAgo`:** el mismo día del año anterior; libro con más tiempo ese día y su historial hasta esa fecha (`/api/v1/reading-sessions/book/{id}`) para `minutes`, `days`, `firstDay` y `endProgress`; se omite si no hubo lectura.
   - **Arreglos rápidos:** `achievements: false` (el widget dice «Achievements are off»), magic shelves listadas con `/api/magic-shelves` (vigente, con `fallback` a la ruta deprecada) y página `/settings/koreader` en el puente (destino del QR de login) que enlaza a Grimmory con `GRIMMORY_PUBLIC_URL`.
   - **Formatos alternativos y PDF:** documentados para después en `docs/plan-formatos-y-pdf.md`; no entran en v0.8.0.
+  - **Corrección v0.8.1:** la lectura del historial por libro (`/api/v1/reading-sessions/book/{id}`) usa `size=100` (Grimmory rechaza más de 100) y recorre todas las páginas; antes `yearAgo` caía al cálculo de un solo día.
 
 Pendientes:
 

@@ -431,7 +431,7 @@ class GrimmoryClient:
         self._expect(code, data, (200,), "No se pudieron leer las sesiones de lectura")
         return data if isinstance(data, dict) else {}
 
-    def reading_sessions_book(self, book_id: int, page: int = 0, size: int = 200) -> dict:
+    def reading_sessions_book(self, book_id: int, page: int = 0, size: int = 100) -> dict:
         path = (f"/api/v1/reading-sessions/book/{int(book_id)}"
                 f"?page={int(page)}&size={int(size)}")
         code, data, _ = self.request("GET", path)

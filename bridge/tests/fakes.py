@@ -403,6 +403,10 @@ class FakeGrimmory:
                         size = max(1, int((query.get("size") or ["5"])[0]))
                     except ValueError:
                         size = 5
+                    if size > 100:
+                        _json(self, 400, {"message": "getReadingSessionsForBook.size: must be less than or equal to 100",
+                                          "status": 400})
+                        return
                     try:
                         page = max(0, int((query.get("page") or ["0"])[0]))
                     except ValueError:
