@@ -392,23 +392,69 @@ class GrimmoryClient:
         return data
 
     def list_magic_shelves(self):
-        code, data, _ = self.request("GET", "/api/v1/app/shelves/magic")
-        self._expect(code, data, (200,), "No se pudieron listar los SmartScopes")
+        # /api/magic-shelves es la ruta vigente; la de /api/v1/app está deprecada.
+        code, data, _ = self.request("GET", "/api/magic-shelves")
+        if code == 404:
+            code, data, _ = self.request("GET", "/api/v1/app/shelves/magic")
+        self._expect(code, data, (200,), "No se pudieron listar las magic shelves")
         if isinstance(data, list):
             return data
         if isinstance(data, dict) and isinstance(data.get("content"), list):
             return data["content"]
-        raise GrimmoryError(502, "Respuesta inesperada de Grimmory al listar SmartScopes")
+        raise GrimmoryError(502, "Respuesta inesperada de Grimmory al listar magic shelves")
 
     def get_current_user(self) -> dict:
         code, data, _ = self.request("GET", "/api/v1/users/me")
         self._expect(code, data, (200,), "No se pudo leer el usuario de Grimmory")
         return data if isinstance(data, dict) else {}
 
-    def reading_days(self, year: int) -> dict:
-        code, data, _ = self.request("GET", f"/api/v1/stats/reading/days?year={int(year)}")
+    def reading_days(self, year: int, tz: str = "") -> dict:
+        path = f"/api/v1/stats/reading/days?year={int(year)}"
+        if tz:
+            path += "&tz=" + urllib.parse.quote(str(tz))
+        code, data, _ = self.request("GET", path)
         self._expect(code, data, (200,), "No se pudieron leer las estadísticas de lectura")
         return data if isinstance(data, dict) else {}
+
+    def reading_dates(self):
+        code, data, _ = self.request("GET", "/api/v1/user-stats/reading/dates")
+        self._expect(code, data, (200,), "No se pudieron leer los días de lectura")
+        if not isinstance(data, list):
+            raise GrimmoryError(502, "Respuesta inesperada de Grimmory al leer los días de lectura")
+        return data
+
+    def reading_week(self, week: str, tz: str = "") -> dict:
+        path = "/api/v1/stats/reading/week?week=" + urllib.parse.quote(str(week))
+        if tz:
+            path += "&tz=" + urllib.parse.quote(str(tz))
+        code, data, _ = self.request("GET", path)
+        self._expect(code, data, (200,), "No se pudieron leer las sesiones de lectura")
+        return data if isinstance(data, dict) else {}
+
+    def reading_sessions_book(self, book_id: int, page: int = 0, size: int = 200) -> dict:
+        path = (f"/api/v1/reading-sessions/book/{int(book_id)}"
+                f"?page={int(page)}&size={int(size)}")
+        code, data, _ = self.request("GET", path)
+        self._expect(code, data, (200,), "No se pudieron leer las sesiones del libro")
+        return data if isinstance(data, dict) else {}
+
+    def notebook_highlights(self):
+        highlights = []
+        for page in range(50):
+            path = (f"/api/v1/notebook?types=HIGHLIGHT&page={page}&size=100")
+            code, data, _ = self.request("GET", path)
+            self._expect(code, data, (200,), "No se pudieron leer los subrayados")
+            if not isinstance(data, dict):
+                raise GrimmoryError(502, "Respuesta inesperada de Grimmory al leer los subrayados")
+            content = data.get("content") or []
+            if not isinstance(content, list):
+                break
+            highlights.extend(item for item in content if isinstance(item, dict))
+            page_info = data.get("page") if isinstance(data.get("page"), dict) else {}
+            total_pages = int(page_info.get("totalPages") or 1)
+            if page + 1 >= total_pages or not content:
+                break
+        return highlights
 
     def magic_shelf_book_ids(self, shelf_id: int):
         ids = []

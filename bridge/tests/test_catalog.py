@@ -101,7 +101,7 @@ class CatalogTestBase(unittest.TestCase):
 class CatalogTests(CatalogTestBase):
     def test_capabilities_and_root(self):
         info = self.service.version_info()
-        self.assertEqual(info["pluginVersion"], "0.7.2")
+        self.assertEqual(info["pluginVersion"], "0.8.0")
         cap = info["capabilities"]
         for name in ("catalogListsV2", "catalogPublishedSort", "catalogBooksQuery",
                      "catalogDeviceBooks", "catalogBulkManifest", "catalogDashboardSections"):
@@ -666,6 +666,19 @@ class CatalogTests(CatalogTestBase):
         self.assertEqual([b["id"] for b in data["section"]["books"]], [1])
         st, _, _ = call("GET", "/plugin/catalog/dashboard/sections/inventada")
         self.assertEqual(st, 404)
+
+        # Página a la que apunta el QR del plugin (sin credenciales): enlaza con Grimmory.
+        self.config.grimmory_public_url = "http://grimmory.example:6060"
+        import urllib.request as _request
+        origin = f"http://127.0.0.1:{server.server_address[1]}"
+        with _request.urlopen(origin + "/settings/koreader", timeout=20) as r:
+            page = r.read().decode("utf-8")
+            self.assertEqual(r.status, 200)
+            self.assertIn("text/html", r.headers.get("Content-Type", ""))
+            self.assertIn("http://grimmory.example:6060/settings/koreader", page)
+            self.assertIn("KOReader", page)
+        with _request.urlopen(origin + "/settings/koreader/", timeout=20) as r:
+            self.assertEqual(r.status, 200)
 
         # Sin credenciales no se expone nada.
         st, _, _ = call("GET", "/plugin/catalog/root", headers={})

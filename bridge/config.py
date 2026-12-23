@@ -5,7 +5,7 @@ import os
 import re
 from dataclasses import dataclass, field
 
-SERVER_VERSION = "0.7.1"
+SERVER_VERSION = "0.8.0"
 DEFAULT_PLUGIN_VERSION = "0.0.0"
 
 
@@ -34,6 +34,8 @@ class Config:
     index_refetch_min_seconds: int = 10
     upstream_timeout: int = 30
     want_to_read_shelf: str = "Quiero leer"
+    timezone: str = "Etc/UTC"
+    grimmory_public_url: str = ""
 
     @classmethod
     def from_env(cls) -> "Config":
@@ -59,4 +61,6 @@ class Config:
             index_refetch_min_seconds=env_int("BRIDGE_INDEX_REFETCH_MIN", 10),
             upstream_timeout=env_int("BRIDGE_UPSTREAM_TIMEOUT", 30),
             want_to_read_shelf=os.environ.get("BRIDGE_WANT_TO_READ_SHELF", "Quiero leer").strip() or "Quiero leer",
+            timezone=os.environ.get("TZ", "Etc/UTC").strip() or "Etc/UTC",
+            grimmory_public_url=os.environ.get("GRIMMORY_PUBLIC_URL", "").strip().rstrip("/"),
         )

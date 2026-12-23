@@ -4,10 +4,32 @@ from __future__ import annotations
 import hashlib
 import json
 import threading
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
+from zoneinfo import ZoneInfo
+
+
+def _fake_tz(name: str):
+    try:
+        return ZoneInfo(str(name or "Etc/UTC"))
+    except Exception:
+        return timezone.utc
+
+
+def _parse_time(value):
+    if not isinstance(value, str) or not value:
+        return None
+    text = value[:-1] + "+00:00" if value.endswith("Z") else value
+    try:
+        parsed = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
 
 
 def partial_md5_bytes(data: bytes) -> str:
@@ -41,6 +63,7 @@ class FakeState:
         self.magic_shelves = []
         self.magic_books = {}
         self.reading_sessions = []
+        self.notebook_entries = []
         self.annotations = []
         self.bookmarks = []
         self.annotation_counter = 0
@@ -51,6 +74,8 @@ class FakeState:
         self.requests = []
         self.refresh_delay_fail = False
         self.days_stats = None
+        self.last_days_query = None
+        self.tz = "Etc/UTC"
 
     def add_book(self, book_id, title, content: bytes, read_status="UNSET", rating=None,
                  book_type="EPUB", authors=None, series_name=None, series_number=None,
@@ -293,10 +318,123 @@ class FakeGrimmory:
                         return
                     _json(self, 200, fake.state.libraries)
                     return
-                if path == "/api/v1/app/shelves/magic":
+                if path in ("/api/magic-shelves", "/api/v1/app/shelves/magic"):
                     if not self._need_jwt():
                         return
                     _json(self, 200, fake.state.magic_shelves)
+                    return
+                if path == "/api/v1/notebook":
+                    if not self._need_jwt():
+                        return
+                    query = parse_qs(url.query)
+                    raw_types = (query.get("types") or [""])[0]
+                    wanted = {part.strip().upper() for part in raw_types.split(",") if part.strip()}
+                    entries = [dict(entry) for entry in fake.state.notebook_entries
+                               if not wanted or str(entry.get("type") or "").upper() in wanted]
+                    try:
+                        size = max(1, int((query.get("size") or ["50"])[0]))
+                    except ValueError:
+                        size = 50
+                    try:
+                        page = max(0, int((query.get("page") or ["0"])[0]))
+                    except ValueError:
+                        page = 0
+                    total = len(entries)
+                    total_pages = (total + size - 1) // size
+                    chunk = entries[page * size:(page + 1) * size]
+                    _json(self, 200, {
+                        "content": chunk,
+                        "page": {"size": size, "number": page, "totalElements": total,
+                                 "totalPages": total_pages},
+                    })
+                    return
+                if path == "/api/v1/user-stats/reading/dates":
+                    if not self._need_jwt():
+                        return
+                    tz = _fake_tz(fake.state.tz)
+                    counts = {}
+                    for session in fake.state.reading_sessions:
+                        start = _parse_time(session.get("startTime"))
+                        if start is None:
+                            continue
+                        day = start.astimezone(tz).date().isoformat()
+                        counts[day] = counts.get(day, 0) + 1
+                    _json(self, 200, [{"date": day, "count": count}
+                                      for day, count in sorted(counts.items())])
+                    return
+                if path == "/api/v1/stats/reading/week":
+                    if not self._need_jwt():
+                        return
+                    query = parse_qs(url.query)
+                    week = (query.get("week") or [""])[0]
+                    tz = _fake_tz((query.get("tz") or [fake.state.tz])[0])
+                    rows = []
+                    for session in fake.state.reading_sessions:
+                        start = _parse_time(session.get("startTime"))
+                        end = _parse_time(session.get("endTime")) or start
+                        if start is None:
+                            continue
+                        iso = start.astimezone(tz).date().isocalendar()
+                        key = f"{iso.year}-W{iso.week:02d}"
+                        if key != week:
+                            continue
+                        book = fake.state.find_book(int(session.get("bookId") or 0))
+                        primary = (book or {}).get("primaryFile") or {}
+                        rows.append({
+                            "bookId": session.get("bookId"),
+                            "title": (book or {}).get("title") or session.get("title") or "",
+                            "format": primary.get("bookType") or "EPUB",
+                            "start": session.get("startTime"),
+                            "end": session.get("endTime") or session.get("startTime"),
+                        })
+                    rows.sort(key=lambda row: (row.get("start") or "", row.get("bookId") or 0))
+                    _json(self, 200, {"rows": rows, "truncated": False})
+                    return
+                if path.startswith("/api/v1/reading-sessions/book/"):
+                    if not self._need_jwt():
+                        return
+                    last = path.rsplit("/", 1)[1]
+                    if not last.isdigit():
+                        _json(self, 404, {"message": "Not found"})
+                        return
+                    book_id = int(last)
+                    query = parse_qs(url.query)
+                    try:
+                        size = max(1, int((query.get("size") or ["5"])[0]))
+                    except ValueError:
+                        size = 5
+                    try:
+                        page = max(0, int((query.get("page") or ["0"])[0]))
+                    except ValueError:
+                        page = 0
+                    book = fake.state.find_book(book_id)
+                    primary = (book or {}).get("primaryFile") or {}
+                    items = []
+                    for index, session in enumerate(fake.state.reading_sessions):
+                        if int(session.get("bookId") or 0) != book_id:
+                            continue
+                        items.append({
+                            "id": session.get("id", index + 1),
+                            "bookId": book_id,
+                            "bookTitle": (book or {}).get("title") or "",
+                            "bookType": primary.get("bookType") or "EPUB",
+                            "startTime": session.get("startTime"),
+                            "endTime": session.get("endTime"),
+                            "durationSeconds": session.get("durationSeconds") or 0,
+                            "startProgress": session.get("startProgress"),
+                            "endProgress": session.get("endProgress"),
+                            "progressDelta": session.get("progressDelta"),
+                            "createdAt": session.get("createdAt") or session.get("endTime"),
+                        })
+                    items.sort(key=lambda item: item.get("startTime") or "", reverse=True)
+                    total = len(items)
+                    total_pages = (total + size - 1) // size
+                    chunk = items[page * size:(page + 1) * size]
+                    _json(self, 200, {
+                        "content": chunk,
+                        "page": {"size": size, "number": page, "totalElements": total,
+                                 "totalPages": total_pages},
+                    })
                     return
                 if path.startswith("/api/v1/app/shelves/magic/") and path.endswith("/books"):
                     if not self._need_jwt():
@@ -330,6 +468,8 @@ class FakeGrimmory:
                 if path == "/api/v1/stats/reading/days":
                     if not self._need_jwt():
                         return
+                    query = parse_qs(url.query)
+                    fake.state.last_days_query = {key: values[0] for key, values in query.items() if values}
                     stats = fake.state.days_stats or {
                         "rows": [], "streaks": {"current": 0, "longest": 0, "readingDays": 0},
                     }

@@ -7,8 +7,11 @@ import json
 import random
 import time
 import unicodedata
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
+from .clock import (
+    local_date_of, now_local, parse_iso_datetime, resolve_tz, split_interval_minutes,
+)
 from .errors import BridgeError
 from .grimmory import GrimmoryError, NotLinkedError, partial_md5_bytes
 
@@ -148,6 +151,7 @@ class Catalog:
         self.store = service.store
         self.config = service.config
         self._size_cache = {}
+        self._reading_cache = {}
 
     # ----------------------------------------------------------- utilidades
     def _call(self, fn, *args):
@@ -311,9 +315,16 @@ class Catalog:
         finished_raw = book.get("dateFinished") or (
             book.get("lastReadTime") if plugin_status in ("read", "skimmed") else None
         )
-        if isinstance(finished_raw, str) and len(finished_raw) >= 10:
-            summary["finishedOn"] = finished_raw[:10]
+        finished_day = local_date_of(finished_raw, self._tz())
+        if finished_day is not None:
+            summary["finishedOn"] = finished_day.isoformat()
         return summary
+
+    def _tz(self):
+        return resolve_tz(getattr(self.config, "timezone", "Etc/UTC"))
+
+    def _tz_name(self) -> str:
+        return str(getattr(self.config, "timezone", "") or "Etc/UTC").strip() or "Etc/UTC"
 
     # ---------------------------------------------------------------- root
     def root(self) -> dict:
@@ -340,10 +351,63 @@ class Catalog:
     def _now_iso() -> str:
         return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
-    def _streak(self, year: int):
+    READING_WINDOW_DAYS = 371
+    READING_CACHE_SECONDS = 300
+
+    def invalidate_reading_cache(self) -> None:
+        self._reading_cache.clear()
+
+    @staticmethod
+    def _iso_week(day) -> str:
+        iso = day.isocalendar()
+        return f"{iso.year}-W{iso.week:02d}"
+
+    @staticmethod
+    def _same_day_last_year(today):
+        try:
+            return today.replace(year=today.year - 1)
+        except ValueError:
+            return today.replace(year=today.year - 1, day=28)
+
+    @staticmethod
+    def _num(value):
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return None
+        return float(value)
+
+    def _highlight_of_day(self, today):
+        try:
+            entries = self._call(self.client.notebook_highlights)
+        except BridgeError:
+            return None
+        highlights = [e for e in entries
+                      if isinstance(e, dict) and str(e.get("text") or "").strip()]
+        if not highlights:
+            return None
+
+        def order(entry):
+            try:
+                ident = int(entry.get("id"))
+            except (TypeError, ValueError):
+                ident = 0
+            return ident, str(entry.get("createdAt") or "")
+
+        highlights.sort(key=order)
+        entry = highlights[today.toordinal() % len(highlights)]
+        out = {"text": str(entry["text"]), "bookTitle": str(entry.get("bookTitle") or "")}
+        chapter = entry.get("chapterTitle")
+        if chapter:
+            out["chapterTitle"] = str(chapter)
+        try:
+            out["bookId"] = int(entry.get("bookId"))
+        except (TypeError, ValueError):
+            pass
+        return out
+
+    def _streak(self, year: int, tz):
         fallback = {"currentStreak": 0, "longestStreak": 0, "lastSevenDays": [False] * 7}
         try:
-            data = self.client.reading_days(year)
+            data = self.client.reading_days(year, self._tz_name())
         except (NotLinkedError, GrimmoryError):
             return fallback
         rows = data.get("rows") if isinstance(data, dict) else None
@@ -355,7 +419,7 @@ class Catalog:
                     if int(row.get("sessions") or 0) > 0:
                         active.add(row["day"])
         streaks = streaks if isinstance(streaks, dict) else {}
-        today = datetime.now(timezone.utc).date()
+        today = now_local(tz).date()
         last_seven = []
         for offset in range(6, -1, -1):
             day = today.fromordinal(today.toordinal() - offset).isoformat()
@@ -366,16 +430,175 @@ class Catalog:
             "lastSevenDays": last_seven,
         }
 
+    def _book_sessions_until(self, book_id: int, target, tz):
+        sessions = []
+        for page in range(100):
+            data = self._call(self.client.reading_sessions_book, book_id, page, 200)
+            content = data.get("content") if isinstance(data, dict) else None
+            if not isinstance(content, list) or not content:
+                break
+            for item in content:
+                if not isinstance(item, dict):
+                    continue
+                start = parse_iso_datetime(item.get("startTime") or item.get("createdAt"))
+                if start is None:
+                    continue
+                day = start.astimezone(tz).date()
+                if day > target:
+                    continue
+                seconds = self._num(item.get("durationSeconds"))
+                if seconds is None or seconds <= 0:
+                    end = parse_iso_datetime(item.get("endTime"))
+                    seconds = (end - start).total_seconds() if end and end > start else 0.0
+                sessions.append({
+                    "start": start,
+                    "day": day,
+                    "seconds": float(seconds),
+                    "endProgress": self._num(item.get("endProgress")),
+                })
+            page_info = data.get("page") if isinstance(data.get("page"), dict) else {}
+            try:
+                total_pages = int(page_info.get("totalPages") or 1)
+            except (TypeError, ValueError):
+                total_pages = 1
+            if page + 1 >= total_pages:
+                break
+        if not sessions:
+            return None
+        sessions.sort(key=lambda s: s["start"])
+        days = sorted({s["day"] for s in sessions})
+        end_progress = None
+        for session in sessions:
+            if session["endProgress"] is not None:
+                end_progress = session["endProgress"]
+        return {
+            "seconds": sum(s["seconds"] for s in sessions),
+            "days": len(days),
+            "firstDay": days[0].isoformat(),
+            "endProgress": end_progress,
+        }
+
+    def _year_ago(self, target, day_rows, tz):
+        totals = {}
+        for row in day_rows:
+            totals[row["bookId"]] = totals.get(row["bookId"], 0.0) + row["seconds"]
+        if not totals:
+            return None
+        book_id = sorted(totals, key=lambda bid: (-totals[bid], bid))[0]
+        try:
+            history = self._book_sessions_until(book_id, target, tz)
+        except BridgeError:
+            history = None
+        if history:
+            return {
+                "bookId": book_id,
+                "minutes": max(1, int(round(history["seconds"] / 60.0))),
+                "days": history["days"],
+                "endProgress": history["endProgress"],
+                "firstDay": history["firstDay"],
+            }
+        seconds = totals[book_id]
+        return {
+            "bookId": book_id,
+            "minutes": max(1, int(round(seconds / 60.0))),
+            "days": 1,
+            "endProgress": None,
+            "firstDay": target.isoformat(),
+        }
+
+    def _reading_snapshot(self, tz, today):
+        cache_key = (today.isoformat(), self._tz_name())
+        now_ts = time.monotonic()
+        cached = self._reading_cache.get(cache_key)
+        if cached and now_ts - cached[0] < self.READING_CACHE_SECONDS:
+            return cached[1]
+        start_day = today - timedelta(days=self.READING_WINDOW_DAYS - 1)
+        days = [start_day + timedelta(days=i) for i in range(self.READING_WINDOW_DAYS)]
+        seconds_by_day = {day: 0.0 for day in days}
+        sessions_by_day = {day: [] for day in days}
+        weeks = []
+        try:
+            dates = self._call(self.client.reading_dates)
+            active = set()
+            for item in dates:
+                if not isinstance(item, dict):
+                    continue
+                day = local_date_of(item.get("date"), tz)
+                if day is None or not (start_day <= day <= today):
+                    continue
+                try:
+                    count = int(item.get("count") or 0)
+                except (TypeError, ValueError):
+                    count = 0
+                if count > 0:
+                    active.add(day)
+            weeks = sorted({self._iso_week(day) for day in active})
+        except BridgeError:
+            monday = start_day - timedelta(days=start_day.weekday())
+            while monday <= today:
+                weeks.append(self._iso_week(monday))
+                monday += timedelta(days=7)
+        failed = 0
+        for week in weeks:
+            try:
+                data = self._call(self.client.reading_week, week, self._tz_name())
+            except BridgeError:
+                failed += 1
+                continue
+            rows = data.get("rows") if isinstance(data, dict) else None
+            if not isinstance(rows, list):
+                continue
+            for row in rows:
+                if not isinstance(row, dict):
+                    continue
+                start = parse_iso_datetime(row.get("start"))
+                end = parse_iso_datetime(row.get("end"))
+                if start is None or end is None or end <= start:
+                    continue
+                raw_id = row.get("bookId")
+                try:
+                    book_id = int(raw_id)
+                except (TypeError, ValueError):
+                    book_id = None
+                for day, seconds in split_interval_minutes(start, end, tz):
+                    if day in seconds_by_day:
+                        seconds_by_day[day] += seconds
+                        if book_id is not None:
+                            sessions_by_day[day].append({"bookId": book_id, "seconds": seconds})
+        if weeks and failed == len(weeks):
+            return None
+        minutes = []
+        for day in days:
+            seconds = seconds_by_day[day]
+            minutes.append(0 if seconds <= 0 else max(1, int(round(seconds / 60.0))))
+        snapshot = {
+            "readingYear": {"startDate": start_day.isoformat(), "minutes": minutes},
+            "yearAgo": None,
+        }
+        target = self._same_day_last_year(today)
+        if target in sessions_by_day and sessions_by_day[target]:
+            snapshot["yearAgo"] = self._year_ago(target, sessions_by_day[target], tz)
+        self._reading_cache[cache_key] = (now_ts, snapshot)
+        return snapshot
+
     def dashboard(self) -> dict:
         books, shelves, ctx, pairs = self._summaries_ctx()
         summaries = [s for _b, s in pairs]
+        summaries_by_id = {int(s["id"]): s for s in summaries}
         total = len(summaries)
-        year = datetime.now(timezone.utc).year
+        tz = self._tz()
+        today = now_local(tz).date()
+        year = today.year
         in_progress = [s for s in summaries if _bucket_of_book(s) == "reading"]
         in_progress.sort(key=lambda s: (s.get("lastReadAt") or "", s["id"]), reverse=True)
-        finished = [s for s in summaries
-                    if s["readStatus"] in ("read", "skimmed")
-                    and str(s.get("finishedOn") or s.get("lastReadAt") or "").startswith(str(year))]
+
+        def finished_this_year(summary):
+            if summary["readStatus"] not in ("read", "skimmed"):
+                return False
+            day = local_date_of(summary.get("finishedOn") or summary.get("lastReadAt"), tz)
+            return bool(day and day.year == year)
+
+        finished = [s for s in summaries if finished_this_year(s)]
         finished.sort(key=lambda s: (s.get("finishedOn") or s.get("lastReadAt") or "", s["id"]),
                       reverse=True)
         discover = list(summaries)
@@ -400,7 +623,7 @@ class Catalog:
         for s in summaries:
             for name in s.get("authors") or []:
                 author_names.add(_fold(name))
-        return {
+        out = {
             "displayName": display,
             "generatedAt": self._now_iso(),
             "continueReading": in_progress[:12],
@@ -418,8 +641,29 @@ class Catalog:
                 "libraries": len(libraries),
                 "inProgress": len(in_progress),
             },
-            "readingStreak": self._streak(year),
+            "readingStreak": self._streak(year, tz),
+            "achievements": False,
         }
+        highlight = self._highlight_of_day(today)
+        if highlight:
+            out["highlightOfTheDay"] = highlight
+        snapshot = self._reading_snapshot(tz, today)
+        if snapshot:
+            out["readingYear"] = snapshot["readingYear"]
+            raw_year_ago = snapshot.get("yearAgo")
+            if raw_year_ago:
+                book = summaries_by_id.get(int(raw_year_ago["bookId"]))
+                if book is not None:
+                    year_ago = {
+                        "book": book,
+                        "minutes": raw_year_ago["minutes"],
+                        "days": raw_year_ago["days"],
+                        "firstDay": raw_year_ago["firstDay"],
+                    }
+                    if raw_year_ago.get("endProgress") is not None:
+                        year_ago["endProgress"] = raw_year_ago["endProgress"]
+                    out["yearAgo"] = year_ago
+        return out
 
     def dashboard_discover(self) -> dict:
         _books, _shelves, _ctx, pairs = self._summaries_ctx()

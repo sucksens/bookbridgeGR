@@ -25,7 +25,7 @@ class BridgeServer(ThreadingHTTPServer):
 
 
 class BridgeHandler(BaseHTTPRequestHandler):
-    server_version = "bookbridgeGR/0.7"
+    server_version = "bookbridgeGR/0.8"
     protocol_version = "HTTP/1.1"
 
     @property
@@ -105,6 +105,8 @@ class BridgeHandler(BaseHTTPRequestHandler):
         try:
             if method == "GET" and path in ("/", "/index.html"):
                 return self._page()
+            if method == "GET" and path.rstrip("/") == "/settings/koreader":
+                return self._koreader_settings_page()
             if method == "GET" and path == "/healthz":
                 status = self.service.status()
                 return self._json(200, {"ok": True, "linked": bool(status.get("linked"))})
@@ -243,6 +245,44 @@ class BridgeHandler(BaseHTTPRequestHandler):
         raise BridgeError(404, "No encontrado")
 
     # ---------------------------------------------------------- página web
+    def _koreader_settings_page(self):
+        """Destino del QR de la pantalla de login: lleva a Settings › KOReader de Grimmory."""
+        esc = html.escape
+        config = self.server.config
+        base = str(getattr(config, "grimmory_public_url", "") or "").strip()
+        if not base:
+            status = self.service.status()
+            base = str(status.get("grimmory_url") or getattr(config, "grimmory_base_url", "") or "").strip()
+        target = (base.rstrip("/") + "/settings/koreader") if base else ""
+        if target:
+            link_html = (
+                f'<p><a class="button" href="{esc(target, quote=True)}">Abrir Settings › KOReader en Grimmory</a></p>'
+                f'<p><small>Dirección: <code>{esc(target)}</code></small></p>'
+            )
+        else:
+            link_html = ('<p class="error">Falta configurar la dirección pública de Grimmory '
+                         '(<code>GRIMMORY_PUBLIC_URL</code>).</p>')
+        page = f"""<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>KOReader en Grimmory</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body{{font-family:system-ui,sans-serif;max-width:36rem;margin:2rem auto;padding:0 1rem;line-height:1.5;color:#111}}
+a.button{{display:inline-block;padding:.65rem 1rem;background:#111;color:#fff;text-decoration:none;border-radius:.4rem;font-weight:600}}
+code{{background:#f2f2f2;padding:.1rem .3rem;border-radius:.2rem;word-break:break-all}} small{{color:#555}}
+</style></head><body>
+<h1>Crear un usuario de KOReader</h1>
+<p>El plugin de KOReader se conecta al puente con un usuario y una contraseña propios de KOReader
+que se crean en Grimmory.</p>
+<ol>
+<li>Abre Grimmory en el navegador e inicia sesión.</li>
+<li>Entra en <strong>Settings › KOReader</strong>.</li>
+<li>Crea o copia el usuario y la contraseña de KOReader. También puedes habilitar la sincronización KOReader ahí.</li>
+<li>Vuelve a KOReader, abre <strong>bookbridgeGR › Iniciar sesión</strong> y escribe esa dirección del puente, el usuario y la contraseña.</li>
+</ol>
+{link_html}
+</body></html>"""
+        self._html(200, page)
+
     def _page(self, error: str | None = None, form=None, status_code: int = 200):
         status = self.service.status()
         form = form or {}

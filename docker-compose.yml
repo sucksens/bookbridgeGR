@@ -80,6 +80,7 @@ services:
       - BRIDGE_PORT=8080
       - BRIDGE_PLUGIN_DIR=/plugin
       - TZ=${TZ:-Etc/UTC}
+      - GRIMMORY_PUBLIC_URL=${GRIMMORY_PUBLIC_URL:-http://localhost:6060}
     ports:
       - "${BRIDGE_PORT:-8080}:8080"
     volumes:

@@ -488,7 +488,9 @@ class BridgeService:
 
     def page_stats(self, payload: dict) -> dict:
         with self._stats_lock:
-            return self._page_stats_locked(payload)
+            result = self._page_stats_locked(payload)
+        self.catalog.invalidate_reading_cache()
+        return result
 
     def _page_stats_locked(self, payload: dict) -> dict:
         books = payload.get("books")
