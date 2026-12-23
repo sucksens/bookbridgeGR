@@ -3,7 +3,7 @@
 > Plugin de KOReader para Grimmory 3.7.0 mediante un puente externo · **manera B (API)**
 > Versión 2 · 2026-12-23 · Uso personal
 >
-> **Estado:** entorno Docker levantado y **fases 0–3** completadas el 2026-12-23: **F0** entorno, **F1** bifurcación y renombrado del plugin (`v0.3.1`, 128/128), **F2** puente `bookbridgeGR` (enlace, índice hash, progreso y estado/valoración) y **F3** (`v0.5.0`): estadísticas de lectura como sesiones, conversor xpointer ↔ CFI, intercambio bidireccional de subrayados y marcadores con acuses y capacidades. Resultados en `docs/entorno-local.md` §9, `koreader-plugin/README.md` y `bridge/README.md`. Siguiente: F4 (catálogo).
+> **Estado:** entorno Docker levantado y **fases 0–3** completadas el 2026-12-23: **F0** entorno, **F1** bifurcación y renombrado del plugin (`v0.3.1`, 128/128), **F2** puente `bookbridgeGR` (enlace, índice hash, progreso y estado/valoración) y **F3** (v0.5.1): estadísticas de lectura como sesiones, conversor xpointer ↔ CFI, intercambio bidireccional de subrayados y marcadores con acuses y capacidades, y espejo de las notas de subrayados en la pestaña Notes de Grimmory (`/api/v1/book-notes`). Resultados en `docs/entorno-local.md` §9, `koreader-plugin/README.md` y `bridge/README.md`. Siguiente: F4 (catálogo).
 
 ## 0. Decisiones tomadas y resumen
 
@@ -410,6 +410,7 @@ Tomadas al cerrar F3:
 - **Sesiones de lectura:** agrupación por hueco de 300 s, descarte de sesiones de menos de 30 s, deduplicación por clave natural y reintento de sesiones no enviadas.
 - **Subrayados y marcadores:** enlaces persistentes con túmulos; los borrados del dispositivo se infieren con `keysComplete`; el acuse verificado manda (los sidecar cerrados sin verificar se reenvían); los acuses de marcador adoptan la clave local del dispositivo; PDF y libros no compatibles responden `positionIncompatible`.
 - **Capacidades anunciadas:** `bookStateEditTimes`, `sidecarState`, `annotationPendingBooks`, `bookmarkSync`. No se anuncia `annotationExchangeLongText` (Grimmory limita el texto a 5000 caracteres).
+- **Notas de subrayados en la pestaña Notes (v0.5.1):** Grimmory 3.7.0 tiene `/api/v1/annotations` (subrayados, visibles en Notebook), `/api/v1/book-notes` (notas libres con título y contenido, pestaña Notes del detalle) y `/api/v2/book-notes` (sin uso en la web). El puente espeja cada nota de subrayado en `book-notes` y sincroniza contenido y borrados en ambos sentidos; las notas libres sin subrayado no se envían a KOReader.
 
 Pendientes:
 
