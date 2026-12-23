@@ -4,3 +4,9 @@
 # Biblioteca de pruebas: los libros son tuyos y no van al repo.
 # KOReader deja junto a cada libro una carpeta *.sdr con sus notas de lectura.
 libros_pruebas/
+
+# Python (puente)
+__pycache__/
+*.pyc
+.venv/
+data/
