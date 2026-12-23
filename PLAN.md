@@ -3,7 +3,7 @@
 > Plugin de KOReader para Grimmory 3.7.0 mediante un puente externo · **manera B (API)**
 > Versión 2 · 2026-12-23 · Uso personal
 >
-> **Estado:** entorno Docker levantado y **fases 0–4** completadas el 2026-12-23: **F0** entorno, **F1** bifurcación y renombrado del plugin (`v0.3.1`, 128/128), **F2** puente `bookbridgeGR` (enlace, índice hash, progreso y estado/valoración), **F3** (`v0.5.2`): estadísticas de lectura como sesiones, conversor xpointer ↔ CFI, intercambio bidireccional de subrayados y marcadores con acuses y capacidades; y **F4** (`v0.6.0`): catálogo completo (raíz, listas con orden/filtros/búsqueda, secciones de autores/series/estanterías, `books/device`, ficha, descargas, miniaturas/fotos y cambios de estado/valoración). Resultados en `docs/entorno-local.md` §9, `koreader-plugin/README.md` y `bridge/README.md`. Siguiente: F5 (tablero y manifiesto).
+> **Estado:** entorno Docker levantado y **fases 0–5** completadas el 2026-12-23: **F0** entorno, **F1** bifurcación y renombrado del plugin (`v0.3.1`, 128/128), **F2** puente `bookbridgeGR` (enlace, índice hash, progreso y estado/valoración), **F3** (`v0.5.2`): estadísticas de lectura como sesiones, conversor xpointer ↔ CFI, intercambio bidireccional de subrayados y marcadores con acuses y capacidades; **F4** (`v0.6.0`): catálogo completo (raíz, listas con orden/filtros/búsqueda, secciones de autores/series/estanterías, `books/device`, ficha, descargas, miniaturas/fotos y cambios de estado/valoración); y **F5** (`v0.7.0`): manifiesto paginado por cursor para descarga masiva, tablero (`dashboard`, `discover`, `sections/want-to-read` y `up-next-in-series`). Resultados en `docs/entorno-local.md` §9, `koreader-plugin/README.md` y `bridge/README.md`. Siguiente: F6 (endurecimiento) y prueba en Kindle real.
 
 ## 0. Decisiones tomadas y resumen
 
@@ -419,11 +419,16 @@ Tomadas al cerrar F4:
 - **Descargas y media:** se proxean desde Grimmory con tamaño exacto (`HEAD /content`) y `x-bookbridgegr-file-hash` calculado sobre los bytes; miniaturas de libro y fotos de autor salen de `/api/v1/media/...`. No se anuncian variantes de entrega.
 - **Acciones del catálogo:** `PUT read-status` y `rating` escriben en Grimmory (`/books/status`, `/books/personal-rating`, `/books/reset-personal-rating`); comparten el almacén de estado del libro con F2.
 
+Tomadas al cerrar F5:
+
+- **Manifiesto (`catalogBulkManifest`):** cursor opaco ligado a `library_version`; si la versión cambia o el cursor no es válido se devuelve `restartRequired: true` y el plugin reinicia la enumeración. Cada página reutiliza los filtros/orden de listas y añade `files[]` con tamaño exacto (`HEAD /content`, caché de 300 s), `fileHash` del índice B3 y `devicePath`. Se soportan `ids` (consulta de tamaños de libros en espera) y tamaños de hasta 500.
+- **Tablero (`catalogDashboardSections`):** `dashboard` reúne lecturas en curso (`reading`/`rereading`/`on_hold`), terminados del año, `discover`, totales/contadores, bibliotecas, nombre de usuario (`/users/me`) y racha (`/stats/reading/days?year=`, con ceros si falla). No se envían `readingGoal`, `readingYear`, `yearAgo`, `highlightOfTheDay` ni `achievements`: el plugin los trata como opcionales y usa sus estadísticas locales para el mapa de calor. `dashboard/sections` cubre `want-to-read` y `up-next-in-series`.
+
 Pendientes:
 
-1. **F5 (tablero y manifiesto):** `catalog/dashboard`, `discover`, `sections/{tipo}`, `catalog/manifest` y manifiesto de libros en dispositivo; decidir qué partes del tablero se cubren con `/api/v1/stats/*` y cuáles vacías.
-2. **F6 (endurecimiento):** cola persistente, reintentos/retroceso, caché de catálogo si la biblioteca es grande y copia de seguridad del registro.
-3. **Prueba en Kindle real:** flujo completo de apertura/suspensión, descarga desde catálogo y autoactualización.
+1. **F6 (endurecimiento):** cola persistente, reintentos/retroceso, caché de catálogo si la biblioteca es grande, copia de seguridad del registro e imagen final.
+2. **Prueba en Kindle real:** flujo completo de apertura/suspensión, descarga desde catálogo, tablero y autoactualización.
+3. **Comprobación visual en noVNC:** tablero, estantes y descargas desde la UI de KOReader (validados por HTTP contra el puente y Grimmory).
 
 ## Anexos
 
