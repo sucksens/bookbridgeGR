@@ -5,7 +5,7 @@ import os
 import re
 from dataclasses import dataclass, field
 
-SERVER_VERSION = "0.5.1"
+SERVER_VERSION = "0.5.2"
 DEFAULT_PLUGIN_VERSION = "0.0.0"
 
 

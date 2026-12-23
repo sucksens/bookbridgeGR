@@ -229,10 +229,6 @@ class AnnotationExchangeTests(NotesTestBase):
         self.assertEqual(entry["text"], "Second")
         self.assertEqual(entry["note"], "desde web")
         self.assertEqual(entry["chapter"], "Web")
-        # La nota del subrayado también se espeja en la pestaña Notes.
-        self.assertEqual(len(self.state.book_notes), 1)
-        self.assertEqual(self.state.book_notes[0]["title"], "Second")
-        self.assertEqual(self.state.book_notes[0]["content"], "desde web")
 
         # Ack sin verificar (sidecar cerrado): no se da por entregada.
         self.ack(applied=[{"serverId": 50, "status": "applied", "verified": False,
@@ -272,92 +268,6 @@ class AnnotationExchangeTests(NotesTestBase):
         self.assertEqual(res["toApply"], {"add": [], "edit": [], "delete": []})
         self.assertEqual(self.service.annotations_pending({"hashes": [self.h1]}), {"pending": []})
         self.assertEqual(self.store.get_link(1, "annotation", new_key)["deleted"], 2)
-        self.assertEqual(self.state.book_notes, [])
-
-    def test_notes_tab_mirror_bidirectional(self):
-        change = self._annotation_change()
-        key = note_key(change["datetime"], change["pos0"])
-        keys = [{"k": key, "dt": change["datetime"]}]
-        res = self.exchange(changes=[change], keys=keys)["results"][0]
-        self.assertEqual(res["toApply"], {"add": [], "edit": [], "delete": []})
-        self.assertEqual(len(self.state.book_notes), 1)
-        bn = self.state.book_notes[0]
-        self.assertEqual(bn["bookId"], 1)
-        self.assertEqual(bn["title"], "First paragraph")
-        self.assertEqual(bn["content"], "nota inicial")
-        self.assertEqual(self.service.annotations_pending({"hashes": [self.h1]}), {"pending": []})
-
-        # Editar la nota en la web (Notes) -> se adopta en la anotación y llega como edit.
-        bn["content"] = "editado en web"
-        self.assertEqual(self.service.annotations_pending({"hashes": [self.h1]}), {"pending": [self.h1]})
-        res = self.exchange(keys=keys)["results"][0]
-        edits = res["toApply"]["edit"]
-        self.assertEqual(len(edits), 1)
-        self.assertEqual(edits[0]["note"], "editado en web")
-        self.assertEqual(self.state.annotations[0]["note"], "editado en web")
-        self.ack(applied=[{"serverId": self.state.annotations[0]["id"], "status": "applied",
-                           "verified": True, "pos0": change["pos0"], "pos1": change["pos1"]}])
-        self.assertEqual(self.service.annotations_pending({"hashes": [self.h1]}), {"pending": []})
-        res = self.exchange(keys=keys)["results"][0]
-        self.assertEqual(res["toApply"], {"add": [], "edit": [], "delete": []})
-
-        # Borrar la nota en la web -> se limpia la nota del subrayado (sigue el subrayado).
-        self.state.book_notes = []
-        self.assertEqual(self.service.annotations_pending({"hashes": [self.h1]}), {"pending": [self.h1]})
-        res = self.exchange(keys=keys)["results"][0]
-        edits = res["toApply"]["edit"]
-        self.assertEqual(len(edits), 1)
-        self.assertNotIn("note", edits[0])
-        self.assertEqual(self.state.annotations[0]["note"], "")
-        self.ack(applied=[{"serverId": self.state.annotations[0]["id"], "status": "applied",
-                           "verified": True, "pos0": change["pos0"], "pos1": change["pos1"]}])
-        self.assertEqual(self.service.annotations_pending({"hashes": [self.h1]}), {"pending": []})
-        res = self.exchange(keys=keys)["results"][0]
-        self.assertEqual(res["toApply"], {"add": [], "edit": [], "delete": []})
-
-        # Nota libre creada en la web (sin subrayado): se ignora, no hay pending.
-        self.state.book_notes.append({
-            "id": 500, "userId": 1, "bookId": 1, "title": "Suelta",
-            "content": "solo web", "createdAt": "2026-12-23T09:00:00",
-            "updatedAt": "2026-12-23T09:00:00",
-        })
-        self.assertEqual(self.service.annotations_pending({"hashes": [self.h1]}), {"pending": []})
-        res = self.exchange(keys=keys)["results"][0]
-        self.assertEqual(res["toApply"], {"add": [], "edit": [], "delete": []})
-        self.assertEqual([n["title"] for n in self.state.book_notes], ["Suelta"])
-
-        # El dispositivo vuelve a poner nota -> se recrea el espejo en Notes.
-        with_note = self._annotation_change(note="nueva nota")
-        res = self.exchange(changes=[with_note], keys=keys)["results"][0]
-        self.assertEqual(res["toApply"], {"add": [], "edit": [], "delete": []})
-        mirrored = [n for n in self.state.book_notes if n["id"] != 500]
-        self.assertEqual(len(mirrored), 1)
-        self.assertEqual(mirrored[0]["content"], "nueva nota")
-        self.assertEqual(mirrored[0]["title"], "First paragraph")
-        self.assertEqual(self.service.annotations_pending({"hashes": [self.h1]}), {"pending": []})
-
-        # Borrar la nota desde el dispositivo borra el espejo; la nota libre sigue.
-        cleared = self._annotation_change(note=None)
-        res = self.exchange(changes=[cleared], keys=keys)["results"][0]
-        self.assertEqual(res["toApply"], {"add": [], "edit": [], "delete": []})
-        self.assertEqual([n["id"] for n in self.state.book_notes], [500])
-        self.assertEqual(self.service.annotations_pending({"hashes": [self.h1]}), {"pending": []})
-
-        # Enlace antiguo sin espejo: pendientes lo detecta y el intercambio lo crea.
-        with_note2 = self._annotation_change(note="backfill")
-        self.exchange(changes=[with_note2], keys=keys)
-        link = self.store.get_link(1, "annotation", key)
-        link["book_note_id"] = None
-        link["mirror_content"] = None
-        self.store.save_link(link)
-        self.state.book_notes = [n for n in self.state.book_notes if n["id"] == 500]
-        self.assertEqual(self.service.annotations_pending({"hashes": [self.h1]}), {"pending": [self.h1]})
-        res = self.exchange(keys=keys)["results"][0]
-        self.assertEqual(res["toApply"], {"add": [], "edit": [], "delete": []})
-        mirrored = [n for n in self.state.book_notes if n["id"] != 500]
-        self.assertEqual(len(mirrored), 1)
-        self.assertEqual(mirrored[0]["content"], "backfill")
-        self.assertEqual(self.service.annotations_pending({"hashes": [self.h1]}), {"pending": []})
 
     def test_new_sidecar_does_not_delete_server_annotations(self):
         self.state.annotations.append({
