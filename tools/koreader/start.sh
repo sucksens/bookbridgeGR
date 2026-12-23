@@ -18,6 +18,10 @@ export SDL_VIDEODRIVER=x11 SDL_AUDIODRIVER=dummy
 
 mkdir -p "${KO_HOME}"
 
+# Un docker stop/start conserva /tmp del contenedor: el bloqueo de Xvfb de la
+# ejecución anterior impediría abrir el display :99 y KOReader fallaría al arrancar.
+rm -f "/tmp/.X${DISPLAY#:}-lock" "/tmp/.X11-unix/X${DISPLAY#:}" 2>/dev/null || true
+
 Xvfb "${DISPLAY}" -screen 0 "${SCREEN_W}x${SCREEN_H}x24" -nolisten tcp &
 sleep 1
 fluxbox -display "${DISPLAY}" >/dev/null 2>&1 &
