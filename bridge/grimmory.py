@@ -291,6 +291,23 @@ class GrimmoryClient:
             return
         self._expect(code, data, (200, 204), "No se pudo borrar el marcador")
 
+    # --------------------------------------------------- notas del libro (Notes)
+    def list_book_notes(self, book_id: int):
+        code, data, _ = self.request("GET", f"/api/v1/book-notes/book/{int(book_id)}")
+        self._expect(code, data, (200,), "No se pudieron listar las notas del libro")
+        return data if isinstance(data, list) else []
+
+    def save_book_note(self, body: dict) -> dict:
+        code, data, _ = self.request("POST", "/api/v1/book-notes", body)
+        self._expect(code, data, (200, 201), "No se pudo guardar la nota del libro")
+        return data if isinstance(data, dict) else {}
+
+    def delete_book_note(self, note_id: int) -> None:
+        code, data, _ = self.request("DELETE", f"/api/v1/book-notes/{int(note_id)}")
+        if code == 404:
+            return
+        self._expect(code, data, (200, 204), "No se pudo borrar la nota del libro")
+
     # --------------------------------------------------------- catálogo/hash
     def list_all_books(self):
         books, seen = [], set()

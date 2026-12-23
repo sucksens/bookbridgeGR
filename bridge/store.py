@@ -85,6 +85,8 @@ CREATE TABLE IF NOT EXISTS note_link (
     acked_sig TEXT,
     pending_sig TEXT,
     deleted INTEGER NOT NULL DEFAULT 0,
+    book_note_id INTEGER,
+    mirror_content TEXT,
     updated_at INTEGER NOT NULL,
     PRIMARY KEY (book_id, kind, device_key)
 );
@@ -145,6 +147,11 @@ class Store:
                 self._db.execute("ALTER TABLE hash_index ADD COLUMN file_path TEXT")
             if "book_type" not in columns:
                 self._db.execute("ALTER TABLE hash_index ADD COLUMN book_type TEXT")
+            link_columns = {row["name"] for row in self._db.execute("PRAGMA table_info(note_link)")}
+            if "book_note_id" not in link_columns:
+                self._db.execute("ALTER TABLE note_link ADD COLUMN book_note_id INTEGER")
+            if "mirror_content" not in link_columns:
+                self._db.execute("ALTER TABLE note_link ADD COLUMN mirror_content TEXT")
             self._db.commit()
 
     def close(self) -> None:
@@ -393,7 +400,7 @@ class Store:
     LINK_COLUMNS = (
         "book_id", "kind", "device_key", "server_id", "cfi", "pos0", "pos1", "datetime",
         "drawer", "color", "text", "note", "chapter", "title", "acked_sig", "pending_sig",
-        "deleted", "updated_at",
+        "deleted", "book_note_id", "mirror_content", "updated_at",
     )
 
     def get_link(self, book_id: int, kind: str, device_key: str):

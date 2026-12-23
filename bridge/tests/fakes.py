@@ -35,8 +35,10 @@ class FakeState:
         self.reading_sessions = []
         self.annotations = []
         self.bookmarks = []
+        self.book_notes = []
         self.annotation_counter = 0
         self.bookmark_counter = 0
+        self.book_note_counter = 0
         self.page_size_cap = 100
         self.requests = []
         self.refresh_delay_fail = False
@@ -146,6 +148,12 @@ class FakeGrimmory:
                         return
                     book_id = int(path.rsplit("/", 1)[1])
                     _json(self, 200, [b for b in fake.state.bookmarks if b["bookId"] == book_id])
+                    return
+                if path.startswith("/api/v1/book-notes/book/"):
+                    if not self._need_jwt():
+                        return
+                    book_id = int(path.rsplit("/", 1)[1])
+                    _json(self, 200, [n for n in fake.state.book_notes if n["bookId"] == book_id])
                     return
                 if path == "/api/v1/koreader-users/me":
                     if not self._need_jwt():
@@ -407,6 +415,30 @@ class FakeGrimmory:
                     fake.state.bookmarks.append(bm)
                     _json(self, 200, bm)
                     return
+                if path == "/api/v1/book-notes":
+                    if not self._need_jwt():
+                        return
+                    now = "2026-12-23T12:00:00.000"
+                    note_id = body.get("id")
+                    if note_id is not None:
+                        for note in fake.state.book_notes:
+                            if note["id"] == int(note_id):
+                                if "title" in body:
+                                    note["title"] = body.get("title")
+                                if "content" in body:
+                                    note["content"] = body.get("content")
+                                note["updatedAt"] = now
+                                _json(self, 200, note)
+                                return
+                    fake.state.book_note_counter += 1
+                    note = {
+                        "id": fake.state.book_note_counter, "userId": 1,
+                        "bookId": body.get("bookId"), "title": body.get("title"),
+                        "content": body.get("content"), "createdAt": now, "updatedAt": now,
+                    }
+                    fake.state.book_notes.append(note)
+                    _json(self, 200, note)
+                    return
                 if path == "/api/v1/books/reset-personal-rating":
                     if not self._need_jwt():
                         return
@@ -440,6 +472,15 @@ class FakeGrimmory:
                     fake.state.bookmarks = [b for b in fake.state.bookmarks if b["id"] != bm_id]
                     if len(fake.state.bookmarks) == before:
                         _json(self, 404, {"message": "Bookmark not found"})
+                    else:
+                        _no_content(self, 204)
+                    return
+                if path.startswith("/api/v1/book-notes/"):
+                    note_id = int(path.rsplit("/", 1)[1])
+                    before = len(fake.state.book_notes)
+                    fake.state.book_notes = [n for n in fake.state.book_notes if n["id"] != note_id]
+                    if len(fake.state.book_notes) == before:
+                        _json(self, 404, {"message": "Note not found"})
                     else:
                         _no_content(self, 204)
                     return

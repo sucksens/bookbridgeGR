@@ -839,6 +839,42 @@ class BridgeService:
             entry["chapter"] = rec["chapter"]
         return entry
 
+    @staticmethod
+    def _book_note_title(rec: dict) -> str:
+        text = " ".join(str(rec.get("text") or "").split())
+        if not text:
+            text = " ".join(str(rec.get("chapter") or "").split())
+        if not text:
+            text = "Nota"
+        if len(text) > 255:
+            text = text[:254].rstrip() + "…"
+        return text
+
+    def _mirror_note_save(self, book_id: int, rec: dict) -> None:
+        """Espeja la nota del subrayado en /api/v1/book-notes (pestaña Notes)."""
+        note_text = str(rec.get("note") or "")
+        mirror_id = rec.get("book_note_id")
+        if not note_text.strip():
+            if mirror_id is not None:
+                self._client_call(self.client.delete_book_note, int(mirror_id))
+            rec["book_note_id"] = None
+            rec["mirror_content"] = None
+            return
+        body = {"bookId": int(book_id), "title": self._book_note_title(rec), "content": note_text}
+        if mirror_id is not None:
+            body["id"] = int(mirror_id)
+        saved = self._client_call(self.client.save_book_note, body)
+        saved_id = saved.get("id") if isinstance(saved, dict) else None
+        rec["book_note_id"] = int(saved_id) if saved_id is not None else mirror_id
+        rec["mirror_content"] = note_text
+
+    def _mirror_note_delete(self, rec: dict) -> None:
+        mirror_id = rec.get("book_note_id")
+        if mirror_id is not None:
+            self._client_call(self.client.delete_book_note, int(mirror_id))
+        rec["book_note_id"] = None
+        rec["mirror_content"] = None
+
     def _annotation_book(self, digest: str, book_id: int, epub: EpubBook, entry: dict) -> dict:
         for change in entry.get("changes") or []:
             if isinstance(change, dict):
@@ -854,6 +890,7 @@ class BridgeService:
                 if deleted == 2 or link["device_key"] in key_set:
                     continue
                 if deleted == 1:
+                    self._mirror_note_delete(link)
                     link["deleted"] = 2
                     link["acked_sig"] = None
                     link["pending_sig"] = None
@@ -861,6 +898,7 @@ class BridgeService:
                 elif link.get("acked_sig") is not None:
                     if link.get("server_id"):
                         self._client_call(self.client.delete_annotation, int(link["server_id"]))
+                    self._mirror_note_delete(link)
                     link["deleted"] = 2
                     link["acked_sig"] = None
                     link["pending_sig"] = None
@@ -954,6 +992,10 @@ class BridgeService:
                 old_sid = int(existing["id"])
                 old_link = self.store.get_link_by_server(book_id, "annotation", old_sid)
                 if old_link:
+                    try:
+                        self._mirror_note_delete(old_link)
+                    except BridgeError:
+                        pass
                     old_link["deleted"] = 2
                     old_link["acked_sig"] = None
                     old_link["pending_sig"] = None
@@ -978,16 +1020,122 @@ class BridgeService:
             "server_id": server_id, "cfi": cfi, "pos0": pos0, "pos1": pos1,
             "datetime": datetime_value, "drawer": drawer, "color": color, "text": text,
             "note": note, "chapter": stored_chapter, "title": None, "deleted": 0,
+            "book_note_id": link.get("book_note_id") if link else None,
+            "mirror_content": link.get("mirror_content") if link else None,
         }
         sig = self._annotation_sig(rec)
         rec["acked_sig"] = sig   # el dispositivo ya tiene este cambio: es su subida
         rec["pending_sig"] = None
         self.store.save_link(rec)
+        need_mirror = True
+        if rec.get("book_note_id") is not None:
+            if (rec.get("mirror_content") or "") == str(rec.get("note") or ""):
+                need_mirror = False
+        elif not str(rec.get("note") or "").strip():
+            need_mirror = False
+        if not need_mirror:
+            return
+        # El espejo en book-notes es secundario: si falla, la anotación ya quedó
+        # guardada y pendientes lo reintentará en el siguiente intercambio.
+        try:
+            self._mirror_note_save(book_id, rec)
+        except BridgeError:
+            return
+        self.store.save_link(rec)
+
+    def _reconcile_annotation_mirrors(self, book_id: int, server, book_notes, links) -> None:
+        """Concilia las notas libres de Grimmory (Notes) con la nota del subrayado.
+
+        `mirror_content` es la última nota sincronizada: si cambió sólo el lado
+        web se adopta en la anotación; si cambió la anotación (o ambos), manda
+        la anotación. Si la nota web desaparece, se limpia la nota del subrayado.
+        """
+        server_by_id = {int(a["id"]): a for a in server
+                        if isinstance(a, dict) and a.get("id") is not None}
+        notes_by_id = {int(n["id"]): n for n in book_notes
+                       if isinstance(n, dict) and n.get("id") is not None}
+        for link in links:
+            if (link.get("deleted") or 0) != 0 or link.get("server_id") is None:
+                continue
+            sid = int(link["server_id"])
+            ann = server_by_id.get(sid)
+            if ann is None:
+                continue
+            ann_note = str(ann.get("note") or "")
+            snapshot = str(link.get("mirror_content") or "")
+            raw_mid = link.get("book_note_id")
+            mirror_id = int(raw_mid) if raw_mid is not None else None
+            note = notes_by_id.get(mirror_id) if mirror_id is not None else None
+            changed = False
+            if mirror_id is not None and note is not None:
+                web_content = str(note.get("content") or "")[:self.MAX_ANNOTATION_NOTE]
+                web_changed = web_content != snapshot
+                ann_changed = ann_note != snapshot
+                if web_changed and not ann_changed:
+                    if web_content.strip():
+                        try:
+                            self.client.update_annotation(sid, {"note": web_content})
+                        except NotLinkedError:
+                            raise BridgeError(503, "No hay cuenta de Grimmory enlazada")
+                        except GrimmoryError as err:
+                            if err.status != 404:
+                                raise BridgeError(502, err.message, err.data)
+                            continue
+                        ann["note"] = web_content
+                        link["note"] = web_content
+                        link["mirror_content"] = web_content
+                        changed = True
+                    else:
+                        try:
+                            self.client.update_annotation(sid, {"note": ""})
+                        except NotLinkedError:
+                            raise BridgeError(503, "No hay cuenta de Grimmory enlazada")
+                        except GrimmoryError as err:
+                            if err.status not in (404, 500):
+                                raise BridgeError(502, err.message, err.data)
+                        ann["note"] = ""
+                        self._client_call(self.client.delete_book_note, mirror_id)
+                        link["note"] = ""
+                        link["book_note_id"] = None
+                        link["mirror_content"] = None
+                        changed = True
+                elif ann_changed:
+                    tmp = dict(link)
+                    tmp["note"] = ann_note
+                    self._mirror_note_save(book_id, tmp)
+                    link["book_note_id"] = tmp.get("book_note_id")
+                    link["mirror_content"] = tmp.get("mirror_content")
+                    changed = True
+            elif mirror_id is not None and note is None:
+                if ann_note.strip():
+                    try:
+                        self.client.update_annotation(sid, {"note": ""})
+                    except NotLinkedError:
+                        raise BridgeError(503, "No hay cuenta de Grimmory enlazada")
+                    except GrimmoryError as err:
+                        if err.status != 404:
+                            raise BridgeError(502, err.message, err.data)
+                    ann["note"] = ""
+                link["note"] = ""
+                link["book_note_id"] = None
+                link["mirror_content"] = None
+                changed = True
+            elif mirror_id is None and ann_note.strip():
+                tmp = dict(link)
+                tmp["note"] = ann_note
+                self._mirror_note_save(book_id, tmp)
+                link["book_note_id"] = tmp.get("book_note_id")
+                link["mirror_content"] = tmp.get("mirror_content")
+                changed = True
+            if changed:
+                self.store.save_link(link)
 
     def _annotation_pull(self, book_id: int, epub: EpubBook) -> dict:
         server = self._client_call(self.client.list_annotations, book_id)
+        book_notes = self._client_call(self.client.list_book_notes, book_id)
         links = self.store.links(book_id, "annotation")
-        by_server = {int(l["server_id"]): l for l in links
+        self._reconcile_annotation_mirrors(book_id, server, book_notes, links)
+        by_server = {int(l["server_id"]): l for l in self.store.links(book_id, "annotation")
                      if l.get("server_id") is not None and (l.get("deleted") or 0) != 2}
         alive = set()
         adds, edits, deletes = [], [], []
@@ -1021,7 +1169,13 @@ class BridgeService:
                     "server_id": sid, "cfi": cfi, "pos0": pos0, "pos1": pos1,
                     "datetime": datetime_value, **fields, "title": None,
                     "deleted": 0, "acked_sig": None, "pending_sig": None,
+                    "book_note_id": None, "mirror_content": None,
                 }
+                if rec.get("note"):
+                    try:
+                        self._mirror_note_save(book_id, rec)
+                    except BridgeError:
+                        pass
             sig = self._annotation_sig(rec)
             old_acked = link.get("acked_sig") if link else None
             if link is None:
@@ -1050,8 +1204,12 @@ class BridgeService:
                 continue
             if link.get("acked_sig") is None:
                 # Nunca se confirmó en el dispositivo: no hay nada que borrar allí.
+                if link.get("book_note_id") is not None:
+                    self._mirror_note_delete(link)
                 self.store.delete_link(book_id, "annotation", link["device_key"])
                 continue
+            if link.get("book_note_id") is not None:
+                self._mirror_note_delete(link)
             deletes.append({
                 "serverId": int(sid) if sid is not None else None,
                 "datetime": link.get("datetime"),
@@ -1126,12 +1284,12 @@ class BridgeService:
             if link.get("server_id") is not None:
                 active_by_server[int(link["server_id"])] = link
         server = self.client.list_annotations(book_id)
-        alive = set()
+        server_by_id = {}
         for ann in server:
             if not isinstance(ann, dict) or ann.get("id") is None:
                 continue
             sid = int(ann["id"])
-            alive.add(sid)
+            server_by_id[sid] = ann
             link = active_by_server.get(sid)
             if link is None:
                 return True
@@ -1139,7 +1297,35 @@ class BridgeService:
             rec.update(self._annotation_fields_from_server(ann))
             if self._annotation_sig(rec) != link.get("acked_sig"):
                 return True
-        return any(sid not in alive for sid in active_by_server)
+        if any(sid not in server_by_id for sid in active_by_server):
+            return True
+        # Notas espejadas en la pestaña Notes (/api/v1/book-notes).
+        try:
+            book_notes = self.client.list_book_notes(book_id)
+        except GrimmoryError as err:
+            if err.status in (401, 403):
+                raise
+            return False
+        notes_by_id = {int(n["id"]): n for n in book_notes
+                       if isinstance(n, dict) and n.get("id") is not None}
+        for sid, link in active_by_server.items():
+            ann = server_by_id.get(sid)
+            if ann is None:
+                return True
+            ann_note = str(ann.get("note") or "")
+            snapshot = str(link.get("mirror_content") or "")
+            raw_mid = link.get("book_note_id")
+            if raw_mid is None:
+                if ann_note.strip():
+                    return True
+                continue
+            note = notes_by_id.get(int(raw_mid))
+            if note is None:
+                return True
+            web_content = str(note.get("content") or "")[:self.MAX_ANNOTATION_NOTE]
+            if web_content != snapshot or ann_note != snapshot or web_content != ann_note:
+                return True
+        return False
 
     def _bookmark_has_pending(self, book_id: int) -> bool:
         active_by_server = {}
