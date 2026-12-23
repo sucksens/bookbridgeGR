@@ -12,6 +12,21 @@ import urllib.request
 PARTIAL_MD5_OFFSETS = [0] + [1024 << (2 * i) for i in range(0, 11)]
 
 
+def partial_md5_bytes(data: bytes) -> str:
+    """MD5 parcial de KOReader (mismos bloques que el índice B3)."""
+    md5 = hashlib.md5()
+    for offset in PARTIAL_MD5_OFFSETS:
+        if offset >= len(data):
+            break
+        block = data[offset:offset + 1024]
+        if not block:
+            break
+        md5.update(block)
+        if len(block) < 1024:
+            break
+    return md5.hexdigest()
+
+
 class NotLinkedError(Exception):
     """No hay cuenta de Grimmory enlazada en el registro."""
 
@@ -290,6 +305,116 @@ class GrimmoryClient:
         if code == 404:
             return
         self._expect(code, data, (200, 204), "No se pudo borrar el marcador")
+
+    # ------------------------------------------------------ catálogo (F4)
+    def get_book_detail(self, book_id: int) -> dict:
+        code, data, _ = self.request("GET", f"/api/v1/books/{int(book_id)}?withDescription=true")
+        self._expect(code, data, (200,), "No se pudo leer la ficha del libro")
+        if not isinstance(data, dict):
+            raise GrimmoryError(502, "Respuesta inesperada de Grimmory al leer la ficha")
+        return data
+
+    def content_length(self, book_id: int):
+        code, _data, headers = self.request("HEAD", f"/api/v1/books/{int(book_id)}/content")
+        if code == 200:
+            for key, value in (headers or {}).items():
+                if key.lower() == "content-length":
+                    try:
+                        return int(value)
+                    except (TypeError, ValueError):
+                        return None
+        return None
+
+    def raw_get(self, path: str, headers=None):
+        return self.request("GET", path, headers=headers, raw=True)
+
+    def list_authors(self):
+        code, data, _ = self.request("GET", "/api/v1/authors")
+        self._expect(code, data, (200,), "No se pudieron listar los autores")
+        if not isinstance(data, list):
+            raise GrimmoryError(502, "Respuesta inesperada de Grimmory al listar autores")
+        return data
+
+    def get_author(self, author_id: int) -> dict:
+        code, data, _ = self.request("GET", f"/api/v1/authors/{int(author_id)}")
+        self._expect(code, data, (200,), "No se pudo leer el autor")
+        return data if isinstance(data, dict) else {}
+
+    def list_shelves(self):
+        code, data, _ = self.request("GET", "/api/v1/shelves")
+        self._expect(code, data, (200,), "No se pudieron listar las estanterías")
+        if not isinstance(data, list):
+            raise GrimmoryError(502, "Respuesta inesperada de Grimmory al listar estanterías")
+        return data
+
+    def create_shelf(self, name: str) -> dict:
+        code, data, _ = self.request("POST", "/api/v1/shelves", {"name": name})
+        self._expect(code, data, (200, 201), "No se pudo crear la estantería")
+        if not isinstance(data, dict):
+            raise GrimmoryError(502, "Respuesta inesperada de Grimmory al crear la estantería")
+        return data
+
+    def assign_shelf(self, book_id: int, shelf_id: int, assign: bool = True) -> None:
+        body = {
+            "bookIds": [int(book_id)],
+            "shelvesToAssign": [int(shelf_id)] if assign else [],
+            "shelvesToUnassign": [] if assign else [int(shelf_id)],
+        }
+        code, data, _ = self.request("POST", "/api/v1/books/shelves", body)
+        self._expect(code, data, (200, 204), "No se pudo actualizar la estantería")
+
+    def shelf_book_ids(self, shelf_id: int):
+        ids = []
+        path = f"/api/v1/books/page?size=100&facet=shelf%3A{int(shelf_id)}"
+        for _ in range(500):
+            code, data, _ = self.request("GET", path)
+            self._expect(code, data, (200,), "No se pudieron leer los libros de la estantería")
+            if not isinstance(data, dict):
+                raise GrimmoryError(502, "Respuesta inesperada de Grimmory al leer una estantería")
+            for item in data.get("content") or []:
+                if isinstance(item, dict) and isinstance(item.get("id"), int) and item["id"] not in ids:
+                    ids.append(item["id"])
+            next_href = None
+            for link in data.get("links") or []:
+                if isinstance(link, dict) and link.get("rel") == "next" and link.get("href"):
+                    next_href = link["href"]
+                    break
+            if not next_href:
+                break
+            path = next_href
+        return ids
+
+    def list_libraries(self):
+        code, data, _ = self.request("GET", "/api/v1/libraries")
+        self._expect(code, data, (200,), "No se pudieron listar las bibliotecas")
+        if not isinstance(data, list):
+            raise GrimmoryError(502, "Respuesta inesperada de Grimmory al listar bibliotecas")
+        return data
+
+    def list_magic_shelves(self):
+        code, data, _ = self.request("GET", "/api/v1/app/shelves/magic")
+        self._expect(code, data, (200,), "No se pudieron listar los SmartScopes")
+        if isinstance(data, list):
+            return data
+        if isinstance(data, dict) and isinstance(data.get("content"), list):
+            return data["content"]
+        raise GrimmoryError(502, "Respuesta inesperada de Grimmory al listar SmartScopes")
+
+    def magic_shelf_book_ids(self, shelf_id: int):
+        ids = []
+        for page in range(500):
+            code, data, _ = self.request(
+                "GET", f"/api/v1/app/shelves/magic/{int(shelf_id)}/books?page={page}&size=100"
+            )
+            self._expect(code, data, (200,), "No se pudieron leer los libros del SmartScope")
+            if not isinstance(data, dict):
+                raise GrimmoryError(502, "Respuesta inesperada de Grimmory al leer un SmartScope")
+            for item in data.get("content") or []:
+                if isinstance(item, dict) and isinstance(item.get("id"), int) and item["id"] not in ids:
+                    ids.append(item["id"])
+            if not data.get("hasNext"):
+                break
+        return ids
 
     # --------------------------------------------------------- catálogo/hash
     def list_all_books(self):

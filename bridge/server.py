@@ -25,7 +25,7 @@ class BridgeServer(ThreadingHTTPServer):
 
 
 class BridgeHandler(BaseHTTPRequestHandler):
-    server_version = "bookbridgeGR/0.5"
+    server_version = "bookbridgeGR/0.6"
     protocol_version = "HTTP/1.1"
 
     @property
@@ -36,11 +36,14 @@ class BridgeHandler(BaseHTTPRequestHandler):
         LOG.info("%s - %s", self.address_string(), fmt % args)
 
     # ------------------------------------------------------------ respuestas
-    def _send(self, status: int, body: bytes, content_type: str, extra_headers=None):
+    def _send(self, status: int, body: bytes, content_type: str, extra_headers=None,
+              cache_control: str | None = "no-store"):
         self.send_response(status)
-        self.send_header("Content-Type", content_type)
+        if content_type:
+            self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
+        if cache_control:
+            self.send_header("Cache-Control", cache_control)
         for key, value in (extra_headers or {}).items():
             self.send_header(key, value)
         self.end_headers()
@@ -50,6 +53,10 @@ class BridgeHandler(BaseHTTPRequestHandler):
     def _json(self, status: int, obj):
         body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self._send(status, body, "application/json; charset=utf-8")
+
+    def _binary(self, result: dict):
+        self._send(200, result["body"], result["content_type"], result.get("headers"),
+                   cache_control=result.get("cache_control", "no-store"))
 
     def _error(self, status: int, message: str):
         self._json(status, {"message": message, "status": status})
@@ -92,7 +99,9 @@ class BridgeHandler(BaseHTTPRequestHandler):
         self._dispatch("PUT")
 
     def _dispatch(self, method: str):
-        path = urllib.parse.urlsplit(self.path).path
+        url = urllib.parse.urlsplit(self.path)
+        path = url.path
+        query = urllib.parse.parse_qs(url.query, keep_blank_values=True)
         try:
             if method == "GET" and path in ("/", "/index.html"):
                 return self._page()
@@ -106,7 +115,7 @@ class BridgeHandler(BaseHTTPRequestHandler):
                 self.service.unlink()
                 return self._redirect("/")
             if path.startswith(PREFIX + "/"):
-                return self._api(method, path[len(PREFIX):])
+                return self._api(method, path[len(PREFIX):], query)
             return self._error(404, "No encontrado")
         except BridgeError as err:
             return self._json(err.status, {"message": err.message, "status": err.status})
@@ -117,7 +126,8 @@ class BridgeHandler(BaseHTTPRequestHandler):
     def _require_auth(self):
         self.service.require_auth(self.headers)
 
-    def _api(self, method: str, rest: str):
+    def _api(self, method: str, rest: str, query: dict | None = None):
+        query = query or {}
         parts = [p for p in rest.split("/") if p != ""]
         if not parts:
             raise BridgeError(404, "No encontrado")
@@ -150,7 +160,42 @@ class BridgeHandler(BaseHTTPRequestHandler):
             })
         if method == "GET" and sub == ["catalog", "root"]:
             self._require_auth()
-            return self._json(200, {"sections": []})
+            return self._json(200, self.service.catalog_root())
+        if method == "GET" and sub == ["catalog", "books"]:
+            self._require_auth()
+            return self._json(200, self.service.catalog_books(query))
+        if method == "POST" and sub == ["catalog", "books", "query"]:
+            self._require_auth()
+            return self._json(200, self.service.catalog_books(self._read_json()))
+        if method == "POST" and sub == ["catalog", "books", "device"]:
+            self._require_auth()
+            return self._json(200, self.service.catalog_device_books(self._read_json()))
+        if method == "GET" and len(sub) == 3 and sub[:2] == ["catalog", "books"] and sub[2].isdigit():
+            self._require_auth()
+            return self._json(200, self.service.catalog_book(int(sub[2]), query))
+        if method == "PUT" and len(sub) == 4 and sub[:2] == ["catalog", "books"] \
+                and sub[2].isdigit() and sub[3] in ("read-status", "rating"):
+            self._require_auth()
+            body = self._read_json()
+            if sub[3] == "read-status":
+                return self._json(200, self.service.catalog_set_read_status(int(sub[2]), body))
+            return self._json(200, self.service.catalog_set_rating(int(sub[2]), body))
+        if method == "GET" and len(sub) == 4 and sub[:2] == ["catalog", "books"] \
+                and sub[2].isdigit() and sub[3] == "thumbnail":
+            self._require_auth()
+            return self._binary(self.service.catalog_book_thumbnail(int(sub[2])))
+        if method == "GET" and len(sub) == 4 and sub[:2] == ["catalog", "files"] \
+                and sub[2].isdigit() and sub[3] == "download":
+            self._require_auth()
+            return self._binary(self.service.catalog_file_download(int(sub[2])))
+        if method == "GET" and len(sub) == 4 and sub[:2] == ["catalog", "authors"] \
+                and sub[2].isdigit() and sub[3] == "photo":
+            self._require_auth()
+            return self._binary(self.service.catalog_author_photo(int(sub[2])))
+        if method == "GET" and len(sub) == 3 and sub[:2] == ["catalog", "sections"]:
+            self._require_auth()
+            return self._json(200, self.service.catalog_section(
+                urllib.parse.unquote(sub[2]), query))
         if method == "POST" and sub == ["match-check"]:
             self._require_auth()
             return self._json(200, self.service.match_check(self._read_json()))

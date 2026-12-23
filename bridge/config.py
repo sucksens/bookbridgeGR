@@ -5,7 +5,7 @@ import os
 import re
 from dataclasses import dataclass, field
 
-SERVER_VERSION = "0.5.2"
+SERVER_VERSION = "0.6.0"
 DEFAULT_PLUGIN_VERSION = "0.0.0"
 
 
@@ -33,6 +33,7 @@ class Config:
     index_ttl_seconds: int = 60
     index_refetch_min_seconds: int = 10
     upstream_timeout: int = 30
+    want_to_read_shelf: str = "Quiero leer"
 
     @classmethod
     def from_env(cls) -> "Config":
@@ -57,4 +58,5 @@ class Config:
             index_ttl_seconds=env_int("BRIDGE_INDEX_TTL", 60),
             index_refetch_min_seconds=env_int("BRIDGE_INDEX_REFETCH_MIN", 10),
             upstream_timeout=env_int("BRIDGE_UPSTREAM_TIMEOUT", 30),
+            want_to_read_shelf=os.environ.get("BRIDGE_WANT_TO_READ_SHELF", "Quiero leer").strip() or "Quiero leer",
         )

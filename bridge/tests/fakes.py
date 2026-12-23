@@ -32,32 +32,119 @@ class FakeState:
         self.koreader_user = None  # dict username, password, passwordMD5, syncEnabled
         self.progress = {}         # document -> payload
         self.books = []            # list of dicts (ver make_book)
+        self.authors = []          # list of dicts {id, name, bookCount, hasPhoto, description}
+        self.author_ids = {}       # name -> id
+        self.shelves = []
+        self.shelf_books = {}      # shelf_id -> set(book_id)
+        self.shelf_counter = 0
+        self.libraries = [{"id": 1, "name": "Pruebas", "paths": [{"id": 1, "path": "/books"}]}]
+        self.magic_shelves = []
+        self.magic_books = {}
         self.reading_sessions = []
         self.annotations = []
         self.bookmarks = []
         self.annotation_counter = 0
         self.bookmark_counter = 0
-        self.page_size_cap = 100
+        self.page_size_cap = 2000
+        self.thumbnail_bytes = b"\xff\xd8\xff\xe0fake-jpeg"
+        self.author_photo_bytes = b"\xff\xd8\xff\xe0fake-photo"
         self.requests = []
         self.refresh_delay_fail = False
 
     def add_book(self, book_id, title, content: bytes, read_status="UNSET", rating=None,
-                 book_type="EPUB"):
+                 book_type="EPUB", authors=None, series_name=None, series_number=None,
+                 published_date=None, language="es", publisher=None, categories=None,
+                 tags=None, library_id=1, library_name="Pruebas",
+                 added_on="2026-12-23T16:36:00Z", last_read_time=None, file_name=None,
+                 description=None, isbn10=None, isbn13=None, page_count=None,
+                 subtitle=None, progress=0.0):
+        authors = list(authors) if authors is not None else [f"Autor {book_id}"]
+        meta = {
+            "bookId": book_id, "title": title, "authors": authors,
+            "language": language, "coverUpdatedOn": added_on,
+        }
+        if series_name is not None:
+            meta["seriesName"] = series_name
+            meta["seriesNumber"] = series_number
+        if published_date is not None:
+            meta["publishedDate"] = published_date
+        if publisher is not None:
+            meta["publisher"] = publisher
+        if categories is not None:
+            meta["categories"] = list(categories)
+        if tags is not None:
+            meta["tags"] = list(tags)
+        if description is not None:
+            meta["description"] = description
+        if isbn10 is not None:
+            meta["isbn10"] = isbn10
+        if isbn13 is not None:
+            meta["isbn13"] = isbn13
+        if page_count is not None:
+            meta["pageCount"] = page_count
+        if subtitle is not None:
+            meta["subtitle"] = subtitle
+        ext = str(book_type).lower()
+        filename = file_name or (title.replace(" ", "_") + "." + ext)
         book = {
             "id": book_id,
             "title": title,
+            "metadata": meta,
             "readStatus": read_status,
             "personalRating": rating,
+            "addedOn": added_on,
+            "libraryId": library_id,
+            "libraryName": library_name,
             "primaryFile": {
                 "id": book_id * 10,
                 "bookId": book_id,
-                "fileName": title.replace(" ", "_") + ".epub",
+                "fileName": filename,
+                "filePath": "/books/" + filename,
                 "bookType": book_type,
+                "extension": ext,
                 "fileSizeKb": max(1, len(content) // 1024),
+                "addedOn": added_on,
             },
+            "alternativeFormats": [],
+            "supplementaryFiles": [],
+            "shelves": [],
+            "koreaderProgress": {"percentage": float(progress)},
             "_content": content,
         }
+        if last_read_time is not None:
+            book["lastReadTime"] = last_read_time
         self.books.append(book)
+        for name in authors:
+            if name not in self.author_ids:
+                aid = len(self.authors) + 1
+                self.author_ids[name] = aid
+                self.authors.append({
+                    "id": aid, "name": name, "bookCount": 0, "hasPhoto": True,
+                    "description": f"Biografía de {name}",
+                })
+            self.authors[self.author_ids[name] - 1]["bookCount"] += 1
+
+    def add_shelf(self, name, book_ids=None):
+        self.shelf_counter += 1
+        shelf = {
+            "id": self.shelf_counter, "name": name, "icon": "bookmark",
+            "iconType": "LUCIDE", "userId": 1, "publicShelf": False,
+        }
+        self.shelves.append(shelf)
+        self.shelf_books[self.shelf_counter] = set(book_ids or [])
+        return shelf
+
+    def find_author(self, author_id):
+        for author in self.authors:
+            if author["id"] == author_id:
+                return author
+        return None
+
+    def find_shelf(self, shelf_id):
+        for shelf in self.shelves:
+            if shelf["id"] == shelf_id:
+                return shelf
+        return None
 
     def hash_of(self, book_id):
         for book in self.books:
@@ -88,6 +175,15 @@ def _no_content(handler, status=204):
     handler.send_response(status)
     handler.send_header("Content-Length", "0")
     handler.end_headers()
+
+
+def _raw(handler, status, data: bytes, content_type: str):
+    handler.send_response(status)
+    handler.send_header("Content-Type", content_type)
+    handler.send_header("Content-Length", str(len(data)))
+    handler.end_headers()
+    if handler.command != "HEAD":
+        handler.wfile.write(data)
 
 
 class FakeGrimmory:
@@ -147,6 +243,75 @@ class FakeGrimmory:
                     book_id = int(path.rsplit("/", 1)[1])
                     _json(self, 200, [b for b in fake.state.bookmarks if b["bookId"] == book_id])
                     return
+                if path.startswith("/api/v1/media/book/") and path.endswith("/thumbnail"):
+                    if not self._need_jwt():
+                        return
+                    book_id = int(path.split("/")[5])
+                    if fake.state.find_book(book_id):
+                        _raw(self, 200, fake.state.thumbnail_bytes, "image/jpeg")
+                    else:
+                        _json(self, 404, {"message": "Book not found"})
+                    return
+                if path.startswith("/api/v1/media/author/") and path.endswith("/photo"):
+                    if not self._need_jwt():
+                        return
+                    author_id = int(path.split("/")[5])
+                    author = fake.state.find_author(author_id)
+                    if author and author.get("hasPhoto"):
+                        _raw(self, 200, fake.state.author_photo_bytes, "image/jpeg")
+                    else:
+                        _raw(self, 404, b"", "")
+                    return
+                if path == "/api/v1/authors":
+                    if not self._need_jwt():
+                        return
+                    _json(self, 200, [{k: v for k, v in a.items() if k != "description"}
+                                      for a in fake.state.authors])
+                    return
+                if path.startswith("/api/v1/authors/") and path.rsplit("/", 1)[1].isdigit():
+                    if not self._need_jwt():
+                        return
+                    author = fake.state.find_author(int(path.rsplit("/", 1)[1]))
+                    if author:
+                        _json(self, 200, author)
+                    else:
+                        _json(self, 404, {"message": "Author not found"})
+                    return
+                if path == "/api/v1/shelves":
+                    if not self._need_jwt():
+                        return
+                    out = []
+                    for shelf in fake.state.shelves:
+                        item = dict(shelf)
+                        item["bookCount"] = len(fake.state.shelf_books.get(shelf["id"], set()))
+                        out.append(item)
+                    _json(self, 200, out)
+                    return
+                if path == "/api/v1/libraries":
+                    if not self._need_jwt():
+                        return
+                    _json(self, 200, fake.state.libraries)
+                    return
+                if path == "/api/v1/app/shelves/magic":
+                    if not self._need_jwt():
+                        return
+                    _json(self, 200, fake.state.magic_shelves)
+                    return
+                if path.startswith("/api/v1/app/shelves/magic/") and path.endswith("/books"):
+                    if not self._need_jwt():
+                        return
+                    sid = int(path.split("/")[6])
+                    if sid not in fake.state.magic_books:
+                        _json(self, 404, {"message": "Magic shelf not found"})
+                        return
+                    members = fake.state.magic_books[sid]
+                    content = [{"id": b["id"]} for b in fake.state.books if b["id"] in members]
+                    _json(self, 200, {
+                        "content": content, "page": 0, "size": len(content),
+                        "totalElements": len(content), "totalPages": 1,
+                        "hasNext": False, "hasPrevious": False,
+                    })
+                    return
                 if path == "/api/v1/koreader-users/me":
                     if not self._need_jwt():
                         return
@@ -162,7 +327,15 @@ class FakeGrimmory:
                     query = parse_qs(url.query)
                     size = min(int((query.get("size") or ["100"])[0]), fake.state.page_size_cap)
                     offset = int((query.get("cursor") or ["0"])[0])
-                    books = fake.state.books
+                    books = list(fake.state.books)
+                    for facet in query.get("facet", []):
+                        if facet.startswith("shelf:"):
+                            try:
+                                shelf_id = int(facet.split(":", 1)[1])
+                            except ValueError:
+                                shelf_id = None
+                            allowed = fake.state.shelf_books.get(shelf_id, set())
+                            books = [b for b in books if b["id"] in allowed]
                     chunk = books[offset:offset + size]
                     items = [{k: v for k, v in b.items() if not k.startswith("_")} for b in chunk]
                     links = [{"rel": "self", "href": path}]
@@ -225,6 +398,28 @@ class FakeGrimmory:
                     _json(self, 200, payload)
                     return
                 _json(self, 404, {"message": "Not found"})
+
+            # ------------------------------------------------------- HEAD
+            def do_HEAD(self):
+                path = urlsplit(self.path).path
+                fake.state.requests.append(("HEAD", path))
+                if path.startswith("/api/v1/books/") and path.endswith("/content"):
+                    if not self._need_jwt():
+                        return
+                    book_id = int(path.split("/")[4])
+                    book = fake.state.find_book(book_id)
+                    if not book:
+                        _json(self, 404, {"message": "Book not found"})
+                        return
+                    data = book["_content"]
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/epub+zip")
+                    self.send_header("Content-Length", str(len(data)))
+                    self.end_headers()
+                    return
+                self.send_response(404)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
 
             # ------------------------------------------------------- PUT
             def do_PUT(self):
@@ -365,6 +560,30 @@ class FakeGrimmory:
                             book["readStatus"] = body.get("status")
                             out.append({"bookId": book_id, "readStatus": body.get("status")})
                     _json(self, 200, out)
+                    return
+                if path == "/api/v1/shelves":
+                    if not self._need_jwt():
+                        return
+                    fake.state.shelf_counter += 1
+                    shelf = {
+                        "id": fake.state.shelf_counter, "name": body.get("name"),
+                        "icon": body.get("icon") or "bookmark",
+                        "iconType": body.get("iconType") or "LUCIDE",
+                        "userId": 1, "publicShelf": False,
+                    }
+                    fake.state.shelves.append(shelf)
+                    fake.state.shelf_books[shelf["id"]] = set()
+                    _json(self, 201, {**shelf, "bookCount": 0})
+                    return
+                if path == "/api/v1/books/shelves":
+                    if not self._need_jwt():
+                        return
+                    book_ids = [int(b) for b in (body.get("bookIds") or [])]
+                    for sid in body.get("shelvesToAssign") or []:
+                        fake.state.shelf_books.setdefault(int(sid), set()).update(book_ids)
+                    for sid in body.get("shelvesToUnassign") or []:
+                        fake.state.shelf_books.setdefault(int(sid), set()).difference_update(book_ids)
+                    _json(self, 200, [])
                     return
                 if path == "/api/v1/reading-sessions":
                     if not self._need_jwt():

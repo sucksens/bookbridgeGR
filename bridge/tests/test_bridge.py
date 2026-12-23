@@ -115,8 +115,8 @@ class BridgeTests(unittest.TestCase):
     # -------------------------------------------------------- versión/paquete
     def test_version_and_package(self):
         info = self.service.version_info()
-        self.assertEqual(info["pluginVersion"], "0.5.2")
-        self.assertEqual(info["serverVersion"], "0.5.2")
+        self.assertEqual(info["pluginVersion"], "0.6.0")
+        self.assertEqual(info["serverVersion"], "0.6.0")
         for capability in ("bookStateEditTimes", "sidecarState", "annotationPendingBooks", "bookmarkSync"):
             self.assertIn(capability, info["capabilities"])
         self.assertTrue(info["serverVersion"])
@@ -352,7 +352,9 @@ class BridgeTests(unittest.TestCase):
                                  {"booksMatched": 1}, headers=self.ko_headers)
         self.assertEqual(st, 200); self.assertTrue(sweep["libraryVersion"].startswith("lv-"))
         st, root, _ = http_json("GET", base + "/api/v1/koreader/plugin/catalog/root", headers=self.ko_headers)
-        self.assertEqual(st, 200); self.assertEqual(root, {"sections": []})
+        self.assertEqual(st, 200)
+        self.assertEqual([s["section"] for s in root["sections"]],
+                         ["continue-reading", "recent", "all-books", "authors", "series", "shelves"])
         st, ex, _ = http_json("POST", base + "/api/v1/koreader/plugin/annotations/exchange",
                               {"books": []}, headers=self.ko_headers)
         self.assertEqual(st, 200); self.assertEqual(ex["results"], [])

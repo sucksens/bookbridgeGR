@@ -278,6 +278,23 @@ class Store:
         with self._lock:
             return self._db.execute("SELECT COUNT(*) FROM hash_index").fetchone()[0]
 
+    def hash_for_file(self, file_id: int):
+        with self._lock:
+            row = self._db.execute(
+                "SELECT hash, book_id, file_name FROM hash_index WHERE book_file_id = ? LIMIT 1",
+                (int(file_id),),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def hash_for_book(self, book_id: int):
+        with self._lock:
+            row = self._db.execute(
+                "SELECT hash, book_id, book_file_id, file_name FROM hash_index "
+                "WHERE book_id = ? ORDER BY book_file_id LIMIT 1",
+                (int(book_id),),
+            ).fetchone()
+        return dict(row) if row else None
+
     # ------------------------------------------------------------ book state
     def get_book_state(self, book_id: int):
         with self._lock:

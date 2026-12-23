@@ -13,10 +13,12 @@ import zipfile
 from datetime import datetime, timezone
 
 from .config import SERVER_VERSION, read_plugin_version
+from .errors import BridgeError
 from .epubcfi import (
     EpubBook, EpubError, cfi_to_xpointers, load_epub_bytes, load_epub_file, xpointer_to_cfi,
 )
 from .grimmory import GrimmoryClient, GrimmoryError, NotLinkedError
+from .catalog import Catalog
 
 HASH_RE = re.compile(r"^[0-9a-fA-F]{32}$")
 
@@ -33,16 +35,11 @@ GRIM_TO_PLUGIN = {
 }
 PLUGIN_STATUSES = tuple(STATUS_TO_GRIM.keys())
 
-# Capacidades que el puente anuncia ya (F2). Las demás llegarán en F3/F4/F5.
-CAPABILITIES = ["bookStateEditTimes", "sidecarState", "annotationPendingBooks", "bookmarkSync"]
-
-
-class BridgeError(Exception):
-    def __init__(self, status: int, message: str, data=None):
-        super().__init__(message)
-        self.status = status
-        self.message = message
-        self.data = data
+# Capacidades anunciadas. Las de F5 (manifiesto masivo, tablero) aún no.
+CAPABILITIES = [
+    "bookStateEditTimes", "sidecarState", "annotationPendingBooks", "bookmarkSync",
+    "catalogListsV2", "catalogPublishedSort", "catalogBooksQuery", "catalogDeviceBooks",
+]
 
 
 def _is_hash(value) -> bool:
@@ -75,6 +72,7 @@ class BridgeService:
         self.client = client or GrimmoryClient(store, config)
         self._stats_lock = threading.Lock()
         self._epubs = {}
+        self.catalog = Catalog(self)
 
     # --------------------------------------------------------------- cuenta
     def status(self) -> dict:
@@ -146,6 +144,37 @@ class BridgeService:
         return {"username": self.require_auth(headers)}
 
     # ------------------------------------------------------------ versión/zip
+    # ------------------------------------------------------------- catálogo
+    def catalog_root(self) -> dict:
+        return self.catalog.root()
+
+    def catalog_section(self, section: str, query=None) -> dict:
+        return self.catalog.section(section, query or {})
+
+    def catalog_books(self, params: dict) -> dict:
+        return self.catalog.books(params)
+
+    def catalog_device_books(self, payload: dict) -> dict:
+        return self.catalog.device_books(payload)
+
+    def catalog_book(self, book_id: int, query=None) -> dict:
+        return self.catalog.book_detail(book_id, query or {})
+
+    def catalog_file_download(self, file_id: int):
+        return self.catalog.file_download(file_id)
+
+    def catalog_book_thumbnail(self, book_id: int):
+        return self.catalog.thumbnail(book_id)
+
+    def catalog_author_photo(self, author_id: int):
+        return self.catalog.author_photo(author_id)
+
+    def catalog_set_read_status(self, book_id: int, payload: dict) -> dict:
+        return self.catalog.set_read_status(book_id, payload)
+
+    def catalog_set_rating(self, book_id: int, payload: dict) -> dict:
+        return self.catalog.set_rating(book_id, payload)
+
     def version_info(self) -> dict:
         return {
             "serverVersion": SERVER_VERSION,
