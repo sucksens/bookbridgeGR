@@ -3,7 +3,7 @@
 > Plugin de KOReader para Grimmory 3.7.0 mediante un puente externo · **manera B (API)**
 > Versión 2 · 2026-12-23 · Uso personal
 >
-> **Estado:** entorno Docker levantado y Fase 0 ejecutada el 2026-12-23 (resultados en `docs/entorno-local.md` §9). Siguiente: F1 (bifurcación y renombrado del plugin).
+> **Estado:** entorno Docker levantado y Fase 0 ejecutada; **Fase 1 (bifurcación y renombrado del plugin) completada** el 2026-12-23 (`v0.3.0`, 128/128 especificaciones). Resultados en `docs/entorno-local.md` §9 y `koreader-plugin/README.md`. Siguiente: F2 (puente `bookbridgeGR`).
 
 ## 0. Decisiones tomadas y resumen
 

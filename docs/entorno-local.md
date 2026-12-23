@@ -224,6 +224,7 @@ Verificado el 2026-12-23:
 | Anotaciones: `POST` 200, duplicado por CFI → **409**, `PUT` y `DELETE` funcionan; marcadores con CRUD | llamadas reales |
 | La imagen de KOReader en Docker construye (1,09 GB), arranca en perfil **Emulator** (SDL3/X11, `KO_HOME=/koreader-data`), noVNC responde 200 y `luajit` está en `/opt/koreader/usr/lib/koreader/luajit` | build y ejecución reales |
 | **Las 127 especificaciones del plugin original pasan** dentro de la imagen de KOReader | ejecución en contenedor; `pass=127 fail=0` |
+| Con la bifurcación F1, **128/128 pasan** (`pwsh tools/koreader/run-specs.ps1`) y KOReader carga `bookbridgegr.koplugin` sin `crash.log` | ejecución en contenedor |
 | KOReader busca plugins en `plugins/` y en `<KO_HOME>/plugins/`; no hay build de Windows | fuente de KOReader |
 
 Sin comprobar todavía:

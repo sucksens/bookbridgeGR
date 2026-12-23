@@ -8,7 +8,7 @@ Uso personal. Proyecto en construcción: ver `PLAN.md`.
 
 | Pieza | Dónde | Estado |
 |---|---|---|
-| Plugin de KOReader | `koreader-plugin/bookbridgegr.koplugin/` | F1 (bifurcación de BookOrbit) |
+| Plugin de KOReader | `koreader-plugin/bookbridgegr.koplugin/` | F1 hecha: bifurcación, renombrado, atribución (128/128 pruebas) |
 | Puente | `bridge/` | F2 |
 | Entorno local (Docker Compose) | `docker-compose.yml`, `tools/koreader/` | F0 validada |
 
@@ -27,6 +27,12 @@ docker compose up -d
 - KOReader en el navegador: <http://localhost:6080/vnc.html> (requiere `--profile bridge --profile koreader`).
 
 Los libros de prueba van en `libros_pruebas/` (no se versionan). Credenciales de la instancia local y estado detallado: `docs/entorno-local.md`.
+
+Pruebas del plugin (dentro de la imagen de KOReader):
+
+```powershell
+pwsh tools/koreader/run-specs.ps1
+```
 
 ## Documentación
 
