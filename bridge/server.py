@@ -4,9 +4,12 @@ from __future__ import annotations
 import html
 import json
 import logging
+import signal
+import threading
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from .config import SERVER_VERSION
 from .service import BridgeError
 
 LOG = logging.getLogger("bookbridgegr.bridge")
@@ -17,6 +20,7 @@ PREFIX = "/api/v1/koreader"
 class BridgeServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
+    request_queue_size = 32
 
     def __init__(self, address, service, config):
         self.service = service
@@ -25,8 +29,13 @@ class BridgeServer(ThreadingHTTPServer):
 
 
 class BridgeHandler(BaseHTTPRequestHandler):
-    server_version = "bookbridgeGR/0.8"
+    server_version = f"bookbridgeGR/{SERVER_VERSION}"
+    sys_version = ""
     protocol_version = "HTTP/1.1"
+    timeout = 30
+
+    def version_string(self):
+        return self.server_version
 
     @property
     def service(self):
@@ -38,17 +47,23 @@ class BridgeHandler(BaseHTTPRequestHandler):
     # ------------------------------------------------------------ respuestas
     def _send(self, status: int, body: bytes, content_type: str, extra_headers=None,
               cache_control: str | None = "no-store"):
-        self.send_response(status)
-        if content_type:
-            self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(body)))
-        if cache_control:
-            self.send_header("Cache-Control", cache_control)
-        for key, value in (extra_headers or {}).items():
-            self.send_header(key, value)
-        self.end_headers()
-        if self.command != "HEAD":
-            self.wfile.write(body)
+        headers = {"X-Content-Type-Options": "nosniff"}
+        if extra_headers:
+            headers.update(extra_headers)
+        try:
+            self.send_response(status)
+            if content_type:
+                self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(body)))
+            if cache_control:
+                self.send_header("Cache-Control", cache_control)
+            for key, value in headers.items():
+                self.send_header(key, value)
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            self.close_connection = True
 
     def _json(self, status: int, obj):
         body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
@@ -62,14 +77,28 @@ class BridgeHandler(BaseHTTPRequestHandler):
         self._json(status, {"message": message, "status": status})
 
     def _html(self, status: int, text: str):
-        self._send(status, text.encode("utf-8"), "text/html; charset=utf-8")
+        self._send(status, text.encode("utf-8"), "text/html; charset=utf-8",
+                   extra_headers={"X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer"})
 
     def _read_body(self) -> bytes:
+        transfer = self.headers.get("Transfer-Encoding")
+        if transfer and transfer.strip().lower() != "identity":
+            self.close_connection = True
+            raise BridgeError(400, "Transfer-Encoding no soportado")
         try:
             length = int(self.headers.get("Content-Length") or 0)
         except ValueError:
+            self.close_connection = True
             raise BridgeError(400, "Content-Length inválido")
-        if length < 0 or length > MAX_BODY_BYTES:
+        if length < 0:
+            self.close_connection = True
+            raise BridgeError(400, "Content-Length inválido")
+        try:
+            limit = int(getattr(self.server.config, "max_body_bytes", MAX_BODY_BYTES) or MAX_BODY_BYTES)
+        except (TypeError, ValueError):
+            limit = MAX_BODY_BYTES
+        if length > limit:
+            self.close_connection = True
             raise BridgeError(413, "Cuerpo demasiado grande")
         return self.rfile.read(length) if length else b""
 
@@ -108,8 +137,7 @@ class BridgeHandler(BaseHTTPRequestHandler):
             if method == "GET" and path.rstrip("/") == "/settings/koreader":
                 return self._koreader_settings_page()
             if method == "GET" and path == "/healthz":
-                status = self.service.status()
-                return self._json(200, {"ok": True, "linked": bool(status.get("linked"))})
+                return self._healthz()
             if method == "POST" and path == "/link":
                 return self._link_submit()
             if method == "POST" and path == "/unlink":
@@ -124,6 +152,25 @@ class BridgeHandler(BaseHTTPRequestHandler):
         except Exception:  # noqa: BLE001 - el puerto no debe caerse por un fallo puntual
             LOG.exception("Error no controlado en %s %s", method, self.path)
             return self._error(500, "Error interno del puente")
+
+    def _healthz(self):
+        try:
+            alive = self.service.store.ping()
+        except Exception:  # noqa: BLE001
+            alive = False
+        if not alive:
+            return self._json(503, {"ok": False, "linked": False})
+        status = self.service.status()
+        queue = self.service.store.stats_queue_counts()
+        body = {
+            "ok": True,
+            "linked": bool(status.get("linked")),
+            "pendingSessions": queue["pending"],
+            "deadSessions": queue["dead"],
+        }
+        if status.get("last_backup_at"):
+            body["lastBackupAt"] = status["last_backup_at"]
+        return self._json(200, body)
 
     def _require_auth(self):
         self.service.require_auth(self.headers)
@@ -371,11 +418,29 @@ small{{color:#555}} .unlink{{background:none;border:1px solid #a00;color:#a00;ma
 
 
 def serve(service, host: str, port: int) -> None:
+    from .maintenance import MaintenanceWorker
+
     server = BridgeServer((host, port), service, service.config)
+    worker = MaintenanceWorker(service)
+    worker.start()
     LOG.info("bookbridgeGR escuchando en http://%s:%s", host, port)
+    previous_term = None
     try:
+        if threading.current_thread() is threading.main_thread():
+            previous_term = signal.getsignal(signal.SIGTERM)
+
+            def _stop(_signum, _frame):
+                threading.Thread(target=server.shutdown, daemon=True).start()
+
+            signal.signal(signal.SIGTERM, _stop)
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
+        if previous_term is not None:
+            try:
+                signal.signal(signal.SIGTERM, previous_term)
+            except (ValueError, OSError):
+                pass
+        worker.stop()
         server.server_close()

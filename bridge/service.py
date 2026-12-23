@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import io
 import json
+import logging
 import os
 import re
 import threading
@@ -20,6 +21,7 @@ from .epubcfi import (
 from .grimmory import GrimmoryClient, GrimmoryError, NotLinkedError
 from .catalog import Catalog
 
+LOG = logging.getLogger("bookbridgegr.service")
 HASH_RE = re.compile(r"^[0-9a-fA-F]{32}$")
 
 # Plugin (KOReader) -> Grimmory read_status
@@ -72,14 +74,24 @@ class BridgeService:
         self.store = store
         self.client = client or GrimmoryClient(store, config)
         self._stats_lock = threading.Lock()
+        self._session_post_lock = threading.Lock()
+        self._book_type_cache = {}
+        self._index_lock = threading.RLock()
+        self._backup_lock = threading.Lock()
+        self._account_epoch = 0
         self._epubs = {}
+        self._epubs_lock = threading.Lock()
+        self._worker = None
         self.catalog = Catalog(self)
 
     # --------------------------------------------------------------- cuenta
     def status(self) -> dict:
         account = self.store.get_account()
+        queue = self.store.stats_queue_counts()
+        queue_info = {"pending_sessions": queue["pending"], "dead_sessions": queue["dead"],
+                      "last_backup_at": self.store.get_meta("last_backup_at")}
         if not account:
-            return {"linked": False, "default_grimmory_url": self.config.grimmory_base_url}
+            return {"linked": False, "default_grimmory_url": self.config.grimmory_base_url, **queue_info}
         return {
             "linked": True,
             "grimmory_url": account["grimmory_url"],
@@ -90,6 +102,7 @@ class BridgeService:
             "index_books": self.store.index_count(),
             "plugin_version": read_plugin_version(self.config.plugin_dir),
             "server_version": SERVER_VERSION,
+            **queue_info,
         }
 
     def link(self, grimmory_url, username, password, koreader_username, koreader_password) -> dict:
@@ -105,12 +118,20 @@ class BridgeService:
         # El índice depende de la cuenta; el estado conocido se rellena al preguntar.
         self.store.delete_meta("library_version")
         self.store.delete_meta("library_indexed_at")
-        self._epubs.clear()
+        with self._epubs_lock:
+            self._epubs.clear()
+        self._book_type_cache.clear()
+        self._account_epoch += 1
+        self.catalog.invalidate_all()
         return result
 
     def unlink(self) -> None:
         self.client.unlink()
-        self._epubs.clear()
+        with self._epubs_lock:
+            self._epubs.clear()
+        self._book_type_cache.clear()
+        self._account_epoch += 1
+        self.catalog.invalidate_all()
 
     # ----------------------------------------------------------------- auth
     def auth_ok(self, headers) -> bool:
@@ -219,35 +240,49 @@ class BridgeService:
             return 10**9
 
     def rebuild_index(self) -> str:
-        try:
-            books = self.client.list_all_books()
-            entries = []
-            for book in books:
-                book_id = book.get("id")
-                primary = book.get("primaryFile") or {}
-                file_id = primary.get("id")
-                if book_id is None or file_id is None:
-                    continue
-                digest = self.client.partial_md5_content(book_id)
-                entries.append((
-                    digest, int(book_id), int(file_id),
-                    primary.get("fileName") or "", primary.get("filePath") or "",
-                    str(primary.get("bookType") or "EPUB").upper(),
-                ))
-        except NotLinkedError:
-            raise BridgeError(503, "No hay cuenta de Grimmory enlazada")
-        except GrimmoryError as err:
-            raise BridgeError(502, err.message, err.data)
-        payload = "\n".join(sorted(f"{h}|{bid}|{fid}" for h, bid, fid, _n, _p, _t in entries))
-        version = "lv-" + hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
-        self.store.replace_hash_index(entries, version, int(time.time()))
-        return version
+        with self._index_lock:
+            previous = self.store.get_meta("library_version")
+            try:
+                books = self.client.list_all_books()
+                entries = []
+                for book in books:
+                    book_id = book.get("id")
+                    primary = book.get("primaryFile") or {}
+                    file_id = primary.get("id")
+                    if book_id is None or file_id is None:
+                        continue
+                    digest = self.client.partial_md5_content(book_id)
+                    entries.append((
+                        digest, int(book_id), int(file_id),
+                        primary.get("fileName") or "", primary.get("filePath") or "",
+                        str(primary.get("bookType") or "EPUB").upper(),
+                    ))
+            except NotLinkedError:
+                raise BridgeError(503, "No hay cuenta de Grimmory enlazada")
+            except GrimmoryError as err:
+                raise BridgeError(502, err.message, err.data)
+            payload = "\n".join(sorted(f"{h}|{bid}|{fid}" for h, bid, fid, _n, _p, _t in entries))
+            version = "lv-" + hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
+            self.store.replace_hash_index(entries, version, int(time.time()))
+            if previous != version:
+                self.catalog.invalidate_all()
+            return version
 
     def ensure_index(self, force: bool = False) -> str:
         version = self.store.get_meta("library_version")
         if not force and version and self._index_age() <= self.config.index_ttl_seconds:
             return version
-        return self.rebuild_index()
+        with self._index_lock:
+            version = self.store.get_meta("library_version")
+            if not force and version and self._index_age() <= self.config.index_ttl_seconds:
+                return version
+            try:
+                return self.rebuild_index()
+            except BridgeError:
+                if version:
+                    LOG.warning("No se pudo refrescar el índice; se usa la versión anterior %s", version)
+                    return version
+                raise
 
     def _lookup_book(self, digest: str):
         self.ensure_index()
@@ -351,6 +386,7 @@ class BridgeService:
             body.get("timestamp"),
         )
         if status == 200:
+            self.catalog.invalidate_catalog()
             return {"status": "progress updated"}
         if status == 404:
             raise BridgeError(404, self._native_error(data, "Book not found for hash " + document.lower()), data)
@@ -363,6 +399,7 @@ class BridgeService:
         if not isinstance(items, list):
             raise BridgeError(400, "items debe ser una lista")
         unmatched = []
+        wrote = False
         for item in items:
             if not isinstance(item, dict):
                 continue
@@ -382,6 +419,7 @@ class BridgeService:
                 "bookbridgeGR", "bookbridgegr-bridge", item.get("timestamp"),
             )
             if status == 200:
+                wrote = True
                 continue
             if status == 404:
                 unmatched.append(document.lower())
@@ -389,6 +427,8 @@ class BridgeService:
             if status in (401, 403):
                 raise BridgeError(502, "Grimmory rechazó las credenciales KOReader del puente", data)
             raise BridgeError(502, self._native_error(data, f"Grimmory respondió {status}"), data)
+        if wrote:
+            self.catalog.invalidate_catalog()
         return {"unmatched": unmatched}
 
     def record_sweep(self, payload: dict) -> dict:
@@ -489,7 +529,13 @@ class BridgeService:
     def page_stats(self, payload: dict) -> dict:
         with self._stats_lock:
             result = self._page_stats_locked(payload)
+        # Intento inmediato acotado; si Grimmory falla, las sesiones quedan en la cola durable.
+        outcome = self.drain_pending_sessions(limit=25)
         self.catalog.invalidate_reading_cache()
+        if outcome.get("error"):
+            LOG.debug("Sesiones pendientes tras page-stats: %s (quedan %s)",
+                      outcome["error"], outcome.get("pending"))
+        self._wake_maintenance()
         return result
 
     def _page_stats_locked(self, payload: dict) -> dict:
@@ -498,7 +544,6 @@ class BridgeService:
             raise BridgeError(400, "books debe ser una lista")
         device_id = str(payload.get("deviceId") or "")
         results, unmatched = [], []
-        book_types = {}
 
         for entry in books:
             if not isinstance(entry, dict):
@@ -541,32 +586,181 @@ class BridgeService:
             if unassigned:
                 self._build_stats_sessions(book_id, device_id, unassigned)
 
-            pending = self.store.unposted_stats_sessions(book_id)
-            if pending:
-                if book_id not in book_types:
-                    try:
-                        book = self.client.get_book(book_id)
-                    except NotLinkedError:
-                        raise BridgeError(503, "No hay cuenta de Grimmory enlazada")
-                    except GrimmoryError as err:
-                        raise BridgeError(502, err.message, err.data)
-                    book_types[book_id] = (book.get("primaryFile") or {}).get("bookType") or "EPUB"
-                for session in pending:
-                    body = self._session_payload(book_id, book_types[book_id], session)
-                    try:
-                        self.client.create_reading_session(body)
-                    except NotLinkedError:
-                        raise BridgeError(503, "No hay cuenta de Grimmory enlazada")
-                    except GrimmoryError as err:
-                        raise BridgeError(502, err.message, err.data)
-                    self.store.mark_stats_session_posted(session["id"])
-
             result = {"hash": digest}
             if max_start:
                 result["watermark"] = max_start
             results.append(result)
 
         return {"results": results, "unmatched": unmatched}
+
+    # -------------------------------------------- cola durable de sesiones
+    def _session_retry_delay(self, attempts: int) -> int:
+        try:
+            base = max(0.0, float(getattr(self.config, "stats_retry_base_seconds", 15.0) or 0.0))
+            maximum = max(0.0, float(getattr(self.config, "stats_retry_max_seconds", 3600.0) or 0.0))
+        except (TypeError, ValueError):
+            base, maximum = 15.0, 3600.0
+        delay = base * (2 ** min(max(0, attempts), 12))
+        if maximum > 0:
+            delay = min(delay, maximum)
+        return max(0, int(round(delay)))
+
+    def _book_type_for(self, book_id: int) -> str:
+        cached = self._book_type_cache.get(int(book_id))
+        if cached:
+            return cached
+        value = self.store.book_type_for_book(int(book_id))
+        if not value:
+            book = self.client.get_book(int(book_id))
+            value = str((book.get("primaryFile") or {}).get("bookType") or "EPUB").upper()
+        value = value or "EPUB"
+        self._book_type_cache[int(book_id)] = value
+        return value
+
+    def _session_exists_remote(self, book_id: int, payload: dict) -> bool:
+        """Comprueba si una sesión ya llegó a Grimmory (para reintentos ambiguos)."""
+        for page in range(10):
+            data = self.client.reading_sessions_book(book_id, page, 100)
+            content = data.get("content") if isinstance(data, dict) else None
+            if not isinstance(content, list):
+                return False
+            for item in content:
+                if not isinstance(item, dict):
+                    continue
+                if (item.get("startTime") == payload.get("startTime")
+                        and item.get("endTime") == payload.get("endTime")
+                        and int(item.get("durationSeconds") or 0) == int(payload.get("durationSeconds") or 0)):
+                    return True
+            page_info = data.get("page") if isinstance(data.get("page"), dict) else {}
+            try:
+                total_pages = int(page_info.get("totalPages") or 1)
+            except (TypeError, ValueError):
+                total_pages = 1
+            if not content or page + 1 >= total_pages:
+                break
+        return False
+
+    def drain_pending_sessions(self, limit: int | None = None, now: int | None = None,
+                               force: bool = False) -> dict:
+        now_ts = int(time.time() if now is None else now)
+        posted = attempted = 0
+        error = None
+        retry_at = None
+        with self._session_post_lock:
+            epoch = self._account_epoch
+            if force:
+                sessions = self.store.pending_stats_sessions(limit)
+            else:
+                sessions = self.store.due_stats_sessions(now_ts, limit=limit)
+            for session in sessions:
+                if epoch != self._account_epoch:
+                    error = "la cuenta cambió mientras se enviaban sesiones"
+                    break
+                session_id = int(session["id"])
+                book_id = int(session["book_id"])
+                attempts = int(session.get("attempts") or 0)
+                try:
+                    book_type = self._book_type_for(book_id)
+                    payload = self._session_payload(book_id, book_type, session)
+                    if attempts > 0 and self._session_exists_remote(book_id, payload):
+                        if epoch == self._account_epoch:
+                            self.store.mark_stats_session_posted(session_id)
+                        posted += 1
+                        continue
+                    attempted += 1
+                    self.client.create_reading_session(payload)
+                except NotLinkedError as err:
+                    error = err.message
+                    break
+                except GrimmoryError as err:
+                    status = int(err.status or 0)
+                    error = err.message
+                    if status in (400, 404, 409, 422):
+                        self.store.record_stats_session_failure(
+                            session_id, err.message, 0, dead=True, now=now_ts)
+                    else:
+                        retry_at = now_ts + self._session_retry_delay(attempts)
+                        self.store.record_stats_session_failure(
+                            session_id, err.message, retry_at, now=now_ts)
+                        LOG.warning("No se pudo enviar la sesión %s del libro %s (%s); reintento en %s s",
+                                    session_id, book_id, err.message, self._session_retry_delay(attempts))
+                    break
+                if epoch == self._account_epoch:
+                    self.store.mark_stats_session_posted(session_id)
+                posted += 1
+        counts = self.store.stats_queue_counts()
+        outcome = {
+            "posted": posted, "attempted": attempted,
+            "pending": counts["pending"], "due": counts["due"], "dead": counts["dead"],
+            "error": error, "nextAttemptAt": retry_at,
+        }
+        return outcome
+
+    def _wake_maintenance(self) -> None:
+        worker = getattr(self, "_worker", None)
+        if worker is not None:
+            worker.wake()
+
+    # ------------------------------------------------------ copias de seguridad
+    def backup_now(self) -> dict:
+        with self._backup_lock:
+            directory = self.config.backup_directory()
+            os.makedirs(directory, exist_ok=True)
+            now = datetime.now(timezone.utc)
+            stamp = now.strftime("%Y%m%d-%H%M%S")
+            path = os.path.join(directory, f"bridge-{stamp}.sqlite3")
+            counter = 1
+            while os.path.exists(path):
+                path = os.path.join(directory, f"bridge-{stamp}-{counter}.sqlite3")
+                counter += 1
+            self.store.backup_to(path)
+            at = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+            epoch = int(time.time())
+            self.store.set_meta("last_backup_at", at)
+            self.store.set_meta("last_backup_epoch", str(epoch))
+            self.store.set_meta("last_backup_file", os.path.basename(path))
+            self._rotate_backups(directory, int(getattr(self.config, "backup_keep", 7) or 7))
+            size = os.path.getsize(path) if os.path.exists(path) else 0
+            return {"path": path, "file": os.path.basename(path), "at": at,
+                    "epoch": epoch, "size": size}
+
+    def backup_if_due(self, now: int | None = None):
+        try:
+            interval = float(getattr(self.config, "backup_interval_seconds", 0.0) or 0.0)
+        except (TypeError, ValueError):
+            interval = 0.0
+        if interval <= 0:
+            return None
+        now_ts = int(time.time() if now is None else now)
+        try:
+            last = int(self.store.get_meta("last_backup_epoch", "0") or "0")
+        except ValueError:
+            last = 0
+        if last > 0 and now_ts - last < interval:
+            return None
+        return self.backup_now()
+
+    @staticmethod
+    def _rotate_backups(directory: str, keep: int) -> None:
+        keep = max(1, int(keep))
+        try:
+            names = [name for name in os.listdir(directory)
+                     if name.startswith("bridge-") and name.endswith(".sqlite3")]
+        except OSError:
+            return
+        entries = []
+        for name in names:
+            path = os.path.join(directory, name)
+            try:
+                entries.append((os.path.getmtime(path), name, path))
+            except OSError:
+                continue
+        entries.sort(reverse=True)
+        for _mtime, _name, path in entries[keep:]:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
 
     # ------------------------------------------------------- estado/valoración
     def _snapshot_state(self, book_id: int) -> dict:
@@ -612,11 +806,11 @@ class BridgeService:
             self.store.upsert_book_state(rec)
         return rec
 
-    def _apply_status(self, book_id: int, rec: dict, incoming: str, date_in: str) -> None:
+    def _apply_status(self, book_id: int, rec: dict, incoming: str, date_in: str) -> bool:
         server_set = bool(rec.get("status_set")) and rec.get("status") is not None
         server = rec.get("status") if server_set else None
         if incoming == server:
-            return
+            return False
         if not server_set:
             wins = True
         else:
@@ -628,7 +822,7 @@ class BridgeService:
             else:
                 wins = False
         if not wins:
-            return
+            return False
         try:
             self.client.set_read_status(book_id, STATUS_TO_GRIM[incoming])
         except NotLinkedError:
@@ -639,19 +833,20 @@ class BridgeService:
         rec["status_set"] = True
         rec["status_updated_at"] = date_in
         self.store.upsert_book_state(rec)
+        return True
 
-    def _apply_rating(self, book_id: int, rec: dict, incoming, date_in: str) -> None:
+    def _apply_rating(self, book_id: int, rec: dict, incoming, date_in: str) -> bool:
         server_set = bool(rec.get("rating_set")) and rec.get("rating") is not None
         server = rec.get("rating") if server_set else None
         if incoming == server:
-            return
+            return False
         if not server_set:
             wins = True
         else:
             server_date = rec.get("rating_updated_at") or ""
             wins = date_in > server_date
         if not wins:
-            return
+            return False
         try:
             if incoming is None:
                 self.client.reset_personal_rating(book_id)
@@ -665,12 +860,14 @@ class BridgeService:
         rec["rating_set"] = incoming is not None
         rec["rating_updated_at"] = date_in if incoming is not None else None
         self.store.upsert_book_state(rec)
+        return True
 
     def book_states(self, payload: dict) -> dict:
         books = payload.get("books")
         if not isinstance(books, list):
             raise BridgeError(400, "books debe ser una lista")
         results, unmatched = [], []
+        wrote = False
         fallback_date = _utc_today()
         for entry in books:
             if not isinstance(entry, dict):
@@ -691,7 +888,8 @@ class BridgeService:
             if incoming_status in STATUS_TO_GRIM:
                 date_in = (_date_only(entry.get("statusEditedAt"))
                            or _date_only(entry.get("statusModified")) or fallback_date)
-                self._apply_status(book_id, rec, incoming_status, date_in)
+                if self._apply_status(book_id, rec, incoming_status, date_in):
+                    wrote = True
 
             rating_clear = entry.get("ratingCleared") is True
             rating_raw = entry.get("rating")
@@ -709,7 +907,8 @@ class BridgeService:
                 if has_rating:
                     date_in = (_date_only(entry.get("ratingEditedAt"))
                                or _date_only(entry.get("statusModified")) or fallback_date)
-                    self._apply_rating(book_id, rec, incoming_rating, date_in)
+                    if self._apply_rating(book_id, rec, incoming_rating, date_in):
+                        wrote = True
 
             result = {"hash": digest, "statusSet": False, "ratingSet": False, "reviewNoteSet": False}
             if rec.get("status_set") and rec.get("status"):
@@ -722,6 +921,8 @@ class BridgeService:
                 result["ratingUpdatedAt"] = rec.get("rating_updated_at") or fallback_date
             results.append(result)
 
+        if wrote:
+            self.catalog.invalidate_catalog()
         return {"results": results, "unmatched": unmatched}
 
     # -------------------------------------- subrayados y marcadores (F3)
@@ -777,13 +978,25 @@ class BridgeService:
         raw = json.dumps(parts, ensure_ascii=False)
         return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:32]
 
+    def _safe_book_file(self, file_path, file_name):
+        root = os.path.realpath(str(getattr(self.config, "books_dir", "/books") or "/books"))
+        candidates = []
+        if isinstance(file_path, str) and file_path:
+            candidates.append(file_path)
+        if isinstance(file_name, str) and file_name:
+            candidates.append(os.path.join(root, os.path.basename(file_name)))
+        for candidate in candidates:
+            real = os.path.realpath(candidate)
+            if (real == root or real.startswith(root + os.sep)) and os.path.isfile(real):
+                return real
+        return None
+
     def _book_epub(self, info: dict) -> EpubBook:
         book_id = info["book_id"]
-        file_path = info.get("file_path") or ""
-        candidates = [file_path, os.path.join("/books", info.get("file_name") or "")]
-        path = next((p for p in candidates if p and os.path.isfile(p)), None)
+        path = self._safe_book_file(info.get("file_path"), info.get("file_name"))
         stamp = (path, os.path.getmtime(path)) if path else ("download", book_id)
-        cached = self._epubs.get(book_id)
+        with self._epubs_lock:
+            cached = self._epubs.get(book_id)
         if cached and cached[0] == stamp:
             return cached[1]
         try:
@@ -800,9 +1013,10 @@ class BridgeService:
             raise BridgeError(503, "No hay cuenta de Grimmory enlazada")
         except GrimmoryError as err:
             raise BridgeError(502, err.message, err.data)
-        if len(self._epubs) > 8:
-            self._epubs.clear()
-        self._epubs[book_id] = (stamp, book)
+        with self._epubs_lock:
+            if len(self._epubs) > 8:
+                self._epubs.clear()
+            self._epubs[book_id] = (stamp, book)
         return book
 
     def _book_primary(self, book_id: int) -> dict:

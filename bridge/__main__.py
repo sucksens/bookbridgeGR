@@ -21,7 +21,10 @@ def main() -> None:
         )
     store = Store(os.path.join(config.data_dir, "bridge.sqlite3"))
     service = BridgeService(config, store)
-    serve(service, config.host, config.port)
+    try:
+        serve(service, config.host, config.port)
+    finally:
+        store.close()
 
 
 if __name__ == "__main__":

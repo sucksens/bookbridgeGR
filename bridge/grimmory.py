@@ -2,14 +2,19 @@
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
+import logging
 import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 
+LOG = logging.getLogger("bookbridgegr.grimmory")
 PARTIAL_MD5_OFFSETS = [0] + [1024 << (2 * i) for i in range(0, 11)]
+RETRYABLE_STATUS = {429, 500, 502, 503, 504}
+SAFE_RETRY_METHODS = {"GET", "HEAD", "PUT", "DELETE", "OPTIONS"}
 
 
 def partial_md5_bytes(data: bytes) -> str:
@@ -48,6 +53,9 @@ class GrimmoryClient:
         self._token_lock = threading.RLock()
         self._access_token = None
         self._access_expires_at = 0.0
+        concurrency = max(1, int(getattr(config, "upstream_concurrency", 4) or 4))
+        self._semaphore = threading.BoundedSemaphore(concurrency)
+        self._sleep = time.sleep
 
     # ------------------------------------------------------------- transporte
     def _http(self, method: str, url: str, body=None, headers=None, raw=False):
@@ -58,20 +66,50 @@ class GrimmoryClient:
             hdrs.setdefault("Content-Type", "application/json")
         hdrs.setdefault("Accept", "application/json")
         req = urllib.request.Request(url, data=data, method=method, headers=hdrs)
-        try:
-            with urllib.request.urlopen(req, timeout=self.config.upstream_timeout) as resp:
-                payload = resp.read()
+        timeout = self.config.upstream_timeout
+        if raw:
+            timeout = getattr(self.config, "download_timeout", timeout) or timeout
+        with self._semaphore:
+            try:
+                with urllib.request.urlopen(req, timeout=timeout) as resp:
+                    payload = resp.read()
+                    if raw:
+                        return resp.status, payload, dict(resp.headers)
+                    return resp.status, self._decode(payload), dict(resp.headers)
+            except urllib.error.HTTPError as err:
+                payload = err.read()
                 if raw:
-                    return resp.status, payload, dict(resp.headers)
-                return resp.status, self._decode(payload), dict(resp.headers)
-        except urllib.error.HTTPError as err:
-            payload = err.read()
-            if raw:
-                return err.code, payload, dict(err.headers)
-            return err.code, self._decode(payload), dict(err.headers)
-        except (urllib.error.URLError, TimeoutError, OSError) as err:
-            reason = getattr(err, "reason", err)
-            raise GrimmoryError(0, f"No se pudo conectar con Grimmory: {reason}")
+                    return err.code, payload, dict(err.headers)
+                return err.code, self._decode(payload), dict(err.headers)
+            except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException) as err:
+                reason = getattr(err, "reason", err)
+                raise GrimmoryError(0, f"No se pudo conectar con Grimmory: {reason}")
+
+    def _retry_limit(self, method: str) -> int:
+        if method.upper() not in SAFE_RETRY_METHODS:
+            return 0
+        try:
+            return max(0, min(int(getattr(self.config, "upstream_retries", 2) or 0), 10))
+        except (TypeError, ValueError):
+            return 0
+
+    def _retry_delay(self, attempt: int, headers=None) -> float:
+        try:
+            base = max(0.0, float(getattr(self.config, "upstream_backoff_seconds", 0.25) or 0.0))
+            cap = max(0.0, float(getattr(self.config, "upstream_backoff_max_seconds", 2.0) or 0.0))
+        except (TypeError, ValueError):
+            base, cap = 0.25, 2.0
+        delay = base * (2 ** max(0, attempt))
+        for key, value in (headers or {}).items():
+            if str(key).lower() == "retry-after":
+                try:
+                    retry_after = float(str(value).strip())
+                except ValueError:
+                    retry_after = 0.0
+                if retry_after > 0:
+                    delay = max(delay, retry_after)
+                break
+        return min(delay, cap) if cap > 0 else 0.0
 
     @staticmethod
     def _decode(payload):
@@ -108,17 +146,31 @@ class GrimmoryClient:
             ):
                 return self._access_token
             account = self._account()
-            refresh_token = self.store.get_refresh_token(self.config.secret)
+            try:
+                refresh_token = self.store.get_refresh_token(self.config.secret)
+            except Exception as err:
+                raise GrimmoryError(
+                    401,
+                    "No se pudo descifrar el refresh token guardado; vuelve a enlazar la cuenta "
+                    "(¿cambió BRIDGE_SECRET?)",
+                ) from err
             status, data, _ = self._http(
                 "POST",
                 account["grimmory_url"].rstrip("/") + "/api/v1/auth/refresh",
                 {"refreshToken": refresh_token},
             )
             if status != 200 or not isinstance(data, dict) or "accessToken" not in data:
+                if status == 401:
+                    raise GrimmoryError(
+                        401,
+                        "No se pudo renovar la sesión con Grimmory; vuelve a enlazar la cuenta "
+                        f"({self._message(data, 'refresh rechazado')})",
+                        data,
+                    )
                 raise GrimmoryError(
-                    401,
-                    "No se pudo renovar la sesión con Grimmory; vuelve a enlazar la cuenta "
-                    f"({self._message(data, 'refresh rechazado')})",
+                    status if status and status != 200 else 502,
+                    "No se pudo renovar la sesión con Grimmory "
+                    f"({self._message(data, 'error temporal')})",
                     data,
                 )
             if data.get("refreshToken"):
@@ -195,19 +247,37 @@ class GrimmoryClient:
         account = self._account()
         base = account["grimmory_url"].rstrip("/")
         url = path if path.startswith("http") else base + path
-        last_status, last_data, last_headers = 0, None, {}
-        for attempt in (0, 1):
+        limit = self._retry_limit(method)
+        transient = 0
+        refreshed = False
+        while True:
             token = self._ensure_access()
             hdrs = {"Authorization": "Bearer " + token}
             if headers:
                 hdrs.update(headers)
-            status, data, resp_headers = self._http(method, url, body, hdrs, raw=raw)
-            last_status, last_data, last_headers = status, data, resp_headers
-            if status == 401 and attempt == 0:
+            try:
+                status, data, resp_headers = self._http(method, url, body, hdrs, raw=raw)
+            except GrimmoryError as err:
+                if err.status == 0 and transient < limit:
+                    delay = self._retry_delay(transient)
+                    transient += 1
+                    LOG.warning("Grimmory inaccesible en %s %s; reintento %s/%s en %.2fs",
+                                method, path, transient, limit, delay)
+                    self._sleep(delay)
+                    continue
+                raise
+            if status == 401 and not refreshed:
+                refreshed = True
                 self._refresh(stale_token=token)
                 continue
-            break
-        return last_status, last_data, last_headers
+            if status in RETRYABLE_STATUS and transient < limit:
+                delay = self._retry_delay(transient, resp_headers)
+                transient += 1
+                LOG.warning("Grimmory respondió %s en %s %s; reintento %s/%s en %.2fs",
+                            status, method, path, transient, limit, delay)
+                self._sleep(delay)
+                continue
+            return status, data, resp_headers
 
     def koreader_native(self, method: str, path: str, body=None):
         account = self._account()
@@ -216,7 +286,28 @@ class GrimmoryClient:
             "x-auth-user": account["koreader_username"],
             "x-auth-key": account["koreader_password_md5"],
         }
-        return self._http(method, base + path, body, headers)
+        limit = self._retry_limit(method)
+        transient = 0
+        while True:
+            try:
+                status, data, resp_headers = self._http(method, base + path, body, headers)
+            except GrimmoryError as err:
+                if err.status == 0 and transient < limit:
+                    delay = self._retry_delay(transient)
+                    transient += 1
+                    LOG.warning("Grimmory inaccesible en %s %s; reintento %s/%s en %.2fs",
+                                method, path, transient, limit, delay)
+                    self._sleep(delay)
+                    continue
+                raise
+            if status in RETRYABLE_STATUS and transient < limit:
+                delay = self._retry_delay(transient, resp_headers)
+                transient += 1
+                LOG.warning("Grimmory respondió %s en %s %s; reintento %s/%s en %.2fs",
+                            status, method, path, transient, limit, delay)
+                self._sleep(delay)
+                continue
+            return status, data, resp_headers
 
     def fetch_koreader_user(self):
         status, data, _ = self.request("GET", "/api/v1/koreader-users/me")

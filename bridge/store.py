@@ -65,7 +65,11 @@ CREATE TABLE IF NOT EXISTS stats_session (
     start_location TEXT,
     end_location TEXT,
     posted INTEGER NOT NULL DEFAULT 0,
-    created_at INTEGER NOT NULL
+    created_at INTEGER NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    next_attempt_at INTEGER NOT NULL DEFAULT 0,
+    last_error TEXT,
+    last_attempt_at INTEGER
 );
 CREATE TABLE IF NOT EXISTS note_link (
     book_id INTEGER NOT NULL,
@@ -135,9 +139,15 @@ class Store:
         parent = os.path.dirname(os.path.abspath(path))
         os.makedirs(parent, exist_ok=True)
         self._lock = threading.RLock()
+        self._closed = False
         self._db = sqlite3.connect(path, check_same_thread=False)
         self._db.row_factory = sqlite3.Row
+        try:
+            os.chmod(path, 0o600)
+        except OSError:
+            pass
         with self._lock:
+            self._db.execute("PRAGMA busy_timeout=5000")
             self._db.execute("PRAGMA journal_mode=WAL")
             self._db.executescript(SCHEMA)
             columns = {row["name"] for row in self._db.execute("PRAGMA table_info(hash_index)")}
@@ -145,11 +155,90 @@ class Store:
                 self._db.execute("ALTER TABLE hash_index ADD COLUMN file_path TEXT")
             if "book_type" not in columns:
                 self._db.execute("ALTER TABLE hash_index ADD COLUMN book_type TEXT")
+            session_columns = {row["name"] for row in self._db.execute("PRAGMA table_info(stats_session)")}
+            if "attempts" not in session_columns:
+                self._db.execute("ALTER TABLE stats_session ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0")
+            if "next_attempt_at" not in session_columns:
+                self._db.execute("ALTER TABLE stats_session ADD COLUMN next_attempt_at INTEGER NOT NULL DEFAULT 0")
+            if "last_error" not in session_columns:
+                self._db.execute("ALTER TABLE stats_session ADD COLUMN last_error TEXT")
+            if "last_attempt_at" not in session_columns:
+                self._db.execute("ALTER TABLE stats_session ADD COLUMN last_attempt_at INTEGER")
+            self._db.execute(
+                "CREATE INDEX IF NOT EXISTS idx_stats_session_due "
+                "ON stats_session(posted, next_attempt_at)"
+            )
             self._db.commit()
 
     def close(self) -> None:
         with self._lock:
+            if self._closed:
+                return
+            self._closed = True
+            try:
+                self._db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            except sqlite3.Error:
+                pass
             self._db.close()
+
+    def ping(self) -> bool:
+        with self._lock:
+            if self._closed:
+                return False
+            row = self._db.execute("SELECT 1 AS ok").fetchone()
+        return bool(row and row["ok"] == 1)
+
+    def backup_to(self, dest_path: str) -> None:
+        """Copia consistente en caliente con la API de backup de SQLite (verifica integridad)."""
+        absolute = os.path.abspath(dest_path)
+        os.makedirs(os.path.dirname(absolute), exist_ok=True)
+        tmp = absolute + ".tmp"
+        for leftover in (tmp, tmp + "-journal", tmp + "-wal", tmp + "-shm"):
+            try:
+                os.remove(leftover)
+            except OSError:
+                pass
+        dest = sqlite3.connect(tmp)
+        try:
+            with self._lock:
+                self._db.backup(dest)
+            try:
+                dest.execute("PRAGMA journal_mode=DELETE")
+            except sqlite3.Error:
+                pass
+            check = dest.execute("PRAGMA integrity_check").fetchone()
+            if not check or str(check[0]).lower() != "ok":
+                raise RuntimeError("la copia de seguridad no pasó integrity_check")
+        except Exception:
+            dest.close()
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+            raise
+        dest.close()
+        os.replace(tmp, absolute)
+        try:
+            os.chmod(absolute, 0o600)
+        except OSError:
+            pass
+
+    def pending_stats_sessions(self, limit: int | None = None):
+        sql = "SELECT * FROM stats_session WHERE posted = 0 ORDER BY start_time, id"
+        params = ()
+        if limit is not None:
+            sql += " LIMIT ?"
+            params = (max(1, int(limit)),)
+        with self._lock:
+            rows = self._db.execute(sql, params).fetchall()
+        return [dict(r) for r in rows]
+
+    def pending_stats_count(self) -> int:
+        with self._lock:
+            row = self._db.execute(
+                "SELECT COUNT(*) AS n FROM stats_session WHERE posted = 0"
+            ).fetchone()
+        return int(row["n"]) if row else 0
 
     # ------------------------------------------------------------------ meta
     def get_meta(self, key: str, default=None):
@@ -401,10 +490,71 @@ class Store:
             ).fetchall()
         return [dict(r) for r in rows]
 
+    def due_stats_sessions(self, now: int, limit: int | None = None, book_id: int | None = None):
+        sql = ("SELECT * FROM stats_session WHERE posted = 0 AND next_attempt_at <= ? "
+               + ("AND book_id = ? " if book_id is not None else "")
+               + "ORDER BY start_time, id")
+        params = [int(now)]
+        if book_id is not None:
+            params.append(int(book_id))
+        if limit is not None:
+            sql += " LIMIT ?"
+            params.append(max(1, int(limit)))
+        with self._lock:
+            rows = self._db.execute(sql, tuple(params)).fetchall()
+        return [dict(r) for r in rows]
+
     def mark_stats_session_posted(self, session_id: int) -> None:
         with self._lock:
-            self._db.execute("UPDATE stats_session SET posted = 1 WHERE id = ?", (session_id,))
+            self._db.execute(
+                "UPDATE stats_session SET posted = 1, last_error = NULL, last_attempt_at = ? WHERE id = ?",
+                (int(time.time()), session_id),
+            )
             self._db.commit()
+
+    def record_stats_session_failure(self, session_id: int, error: str, next_attempt_at: int,
+                                     dead: bool = False, now: int | None = None) -> None:
+        with self._lock:
+            if dead:
+                self._db.execute(
+                    "UPDATE stats_session SET posted = 2, attempts = attempts + 1, "
+                    "last_error = ?, last_attempt_at = ? WHERE id = ?",
+                    (str(error)[:500], int(now or time.time()), session_id),
+                )
+            else:
+                self._db.execute(
+                    "UPDATE stats_session SET attempts = attempts + 1, next_attempt_at = ?, "
+                    "last_error = ?, last_attempt_at = ? WHERE id = ?",
+                    (int(next_attempt_at), str(error)[:500], int(now or time.time()), session_id),
+                )
+            self._db.commit()
+
+    def stats_queue_counts(self) -> dict:
+        now = int(time.time())
+        with self._lock:
+            row = self._db.execute(
+                "SELECT "
+                "SUM(CASE WHEN posted = 0 THEN 1 ELSE 0 END) AS pending, "
+                "SUM(CASE WHEN posted = 0 AND next_attempt_at <= ? THEN 1 ELSE 0 END) AS due, "
+                "SUM(CASE WHEN posted = 2 THEN 1 ELSE 0 END) AS dead, "
+                "MIN(CASE WHEN posted = 0 THEN start_time END) AS oldest_pending "
+                "FROM stats_session",
+                (now,),
+            ).fetchone()
+        return {
+            "pending": int(row["pending"] or 0) if row else 0,
+            "due": int(row["due"] or 0) if row else 0,
+            "dead": int(row["dead"] or 0) if row else 0,
+            "oldest_pending": int(row["oldest_pending"]) if row and row["oldest_pending"] is not None else None,
+        }
+
+    def book_type_for_book(self, book_id: int):
+        with self._lock:
+            row = self._db.execute(
+                "SELECT book_type FROM hash_index WHERE book_id = ? AND book_type IS NOT NULL LIMIT 1",
+                (int(book_id),),
+            ).fetchone()
+        return str(row["book_type"]).upper() if row and row["book_type"] else None
 
     # ---------------------------------------------- anotaciones/marcadores
     LINK_COLUMNS = (

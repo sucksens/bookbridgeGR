@@ -5,6 +5,7 @@ import base64
 import hashlib
 import json
 import random
+import threading
 import time
 import unicodedata
 from datetime import datetime, timedelta, timezone
@@ -150,6 +151,9 @@ class Catalog:
         self.client = service.client
         self.store = service.store
         self.config = service.config
+        self._lock = threading.RLock()
+        self._cache = {}
+        self._load_locks = {}
         self._size_cache = {}
         self._reading_cache = {}
 
@@ -163,21 +167,94 @@ class Catalog:
             status = err.status if err.status in (400, 404, 409) else 502
             raise BridgeError(status, err.message, err.data)
 
+    def _catalog_ttl(self) -> float:
+        try:
+            return max(0.0, float(getattr(self.config, "catalog_cache_ttl_seconds", 0.0) or 0.0))
+        except (TypeError, ValueError):
+            return 0.0
+
+    def invalidate_catalog(self) -> None:
+        with self._lock:
+            self._cache.clear()
+
+    def invalidate_reading_cache(self) -> None:
+        with self._lock:
+            self._reading_cache.clear()
+            self._cache.pop("books", None)
+
+    def invalidate_all(self) -> None:
+        with self._lock:
+            self._cache.clear()
+            self._reading_cache.clear()
+            self._size_cache.clear()
+
+    def _cached(self, key, loader):
+        ttl = self._catalog_ttl()
+        if ttl <= 0:
+            return loader()
+        now = time.monotonic()
+        with self._lock:
+            item = self._cache.get(key)
+            if item is not None and now - item[0] < ttl:
+                return item[1]
+            load_lock = self._load_locks.get(key)
+            if load_lock is None:
+                load_lock = threading.Lock()
+                self._load_locks[key] = load_lock
+        with load_lock:
+            now = time.monotonic()
+            with self._lock:
+                item = self._cache.get(key)
+                if item is not None and now - item[0] < ttl:
+                    return item[1]
+            value = loader()
+            with self._lock:
+                self._cache[key] = (time.monotonic(), value)
+            return value
+
     def _books(self):
-        books = self._call(self.client.list_all_books)
-        return [b for b in books if isinstance(b, dict) and isinstance(b.get("id"), int)]
+        def load():
+            books = self._call(self.client.list_all_books)
+            return tuple(b for b in books
+                         if isinstance(b, dict) and isinstance(b.get("id"), int))
+        return self._cached("books", load)
 
     def _authors(self):
-        authors = self._call(self.client.list_authors)
-        return [a for a in authors if isinstance(a, dict) and a.get("name")]
+        def load():
+            authors = self._call(self.client.list_authors)
+            return tuple(a for a in authors if isinstance(a, dict) and a.get("name"))
+        return self._cached("authors", load)
 
     def _shelves(self):
-        shelves = self._call(self.client.list_shelves)
-        return [s for s in shelves if isinstance(s, dict) and s.get("id") is not None]
+        def load():
+            shelves = self._call(self.client.list_shelves)
+            return tuple(s for s in shelves
+                         if isinstance(s, dict) and s.get("id") is not None)
+        return self._cached("shelves", load)
 
     def _libraries(self):
-        libraries = self._call(self.client.list_libraries)
-        return [l for l in libraries if isinstance(l, dict) and l.get("id") is not None]
+        def load():
+            libraries = self._call(self.client.list_libraries)
+            return tuple(l for l in libraries
+                         if isinstance(l, dict) and l.get("id") is not None)
+        return self._cached("libraries", load)
+
+    def _magic_shelves(self):
+        def load():
+            scopes = self._call(self.client.list_magic_shelves)
+            return tuple(s for s in scopes
+                         if isinstance(s, dict) and s.get("id") is not None)
+        return self._cached("magic_shelves", load)
+
+    def _shelf_ids(self, shelf_id: int):
+        sid = int(shelf_id)
+        return self._cached(("shelf_ids", sid),
+                            lambda: frozenset(self._call(self.client.shelf_book_ids, sid)))
+
+    def _magic_ids(self, scope_id: int):
+        sid = int(scope_id)
+        return self._cached(("magic_ids", sid),
+                            lambda: frozenset(self._call(self.client.magic_shelf_book_ids, sid)))
 
     def _want_shelf_name(self) -> str:
         return str(getattr(self.config, "want_to_read_shelf", "") or WANT_SHELF_DEFAULT).strip() or WANT_SHELF_DEFAULT
@@ -193,7 +270,7 @@ class Catalog:
         shelf = self._want_shelf(shelves)
         if not shelf:
             return set(), None
-        ids = set(self._call(self.client.shelf_book_ids, int(shelf["id"])))
+        ids = set(self._shelf_ids(int(shelf["id"])))
         return ids, int(shelf["id"])
 
     def _shelf_memberships(self, shelves, want_ids=None, want_shelf_id=None):
@@ -203,7 +280,7 @@ class Catalog:
             if want_shelf_id is not None and sid == int(want_shelf_id) and want_ids is not None:
                 mapping[sid] = set(want_ids)
             else:
-                mapping[sid] = set(self._call(self.client.shelf_book_ids, sid))
+                mapping[sid] = set(self._shelf_ids(sid))
         return mapping
 
     def _authors_lookup(self, authors):
@@ -353,9 +430,6 @@ class Catalog:
 
     READING_WINDOW_DAYS = 371
     READING_CACHE_SECONDS = 300
-
-    def invalidate_reading_cache(self) -> None:
-        self._reading_cache.clear()
 
     @staticmethod
     def _iso_week(day) -> str:
@@ -509,7 +583,8 @@ class Catalog:
     def _reading_snapshot(self, tz, today):
         cache_key = (today.isoformat(), self._tz_name())
         now_ts = time.monotonic()
-        cached = self._reading_cache.get(cache_key)
+        with self._lock:
+            cached = self._reading_cache.get(cache_key)
         if cached and now_ts - cached[0] < self.READING_CACHE_SECONDS:
             return cached[1]
         start_day = today - timedelta(days=self.READING_WINDOW_DAYS - 1)
@@ -578,7 +653,8 @@ class Catalog:
         target = self._same_day_last_year(today)
         if target in sessions_by_day and sessions_by_day[target]:
             snapshot["yearAgo"] = self._year_ago(target, sessions_by_day[target], tz)
-        self._reading_cache[cache_key] = (now_ts, snapshot)
+        with self._lock:
+            self._reading_cache[cache_key] = (now_ts, snapshot)
         return snapshot
 
     def dashboard(self) -> dict:
@@ -605,10 +681,9 @@ class Catalog:
         random.shuffle(discover)
         libraries = self._libraries()
         try:
-            magic = self._call(self.client.list_magic_shelves)
-            magic = [s for s in magic if isinstance(s, dict)]
+            magic = self._magic_shelves()
         except BridgeError:
-            magic = []
+            magic = ()
         display = ""
         try:
             me = self.client.get_current_user()
@@ -796,11 +871,11 @@ class Catalog:
         collection_id = _int(params, "collectionId")
         collection_ids = None
         if collection_id is not None:
-            collection_ids = set(self._call(self.client.shelf_book_ids, collection_id))
+            collection_ids = set(self._shelf_ids(collection_id))
         smart_scope_id = _int(params, "smartScopeId")
         smart_ids = None
         if smart_scope_id is not None:
-            smart_ids = set(self._call(self.client.magic_shelf_book_ids, smart_scope_id))
+            smart_ids = set(self._magic_ids(smart_scope_id))
 
         ids_text = _text(params, "ids")
         id_filter = set(_csv_ints(ids_text)) if ids_text != "" else None
@@ -1313,7 +1388,7 @@ class Catalog:
         summaries = {int(b["id"]): self._summary(b, ctx) for b in books}
         items = []
         for shelf in shelves:
-            ids = self._call(self.client.shelf_book_ids, int(shelf["id"]))
+            ids = self._shelf_ids(int(shelf["id"]))
             previews, chosen = self._preview_for_ids(ids, summaries)
             items.append({
                 "id": int(shelf["id"]), "title": str(shelf.get("name") or ""),
@@ -1324,7 +1399,7 @@ class Catalog:
         return self._simple_section("collections", items, params)
 
     def _section_smart_scopes(self, params):
-        scopes = self._call(self.client.list_magic_shelves)
+        scopes = self._magic_shelves()
         books = self._books()
         ctx = self._base_ctx()
         summaries = {int(b["id"]): self._summary(b, ctx) for b in books}
@@ -1332,7 +1407,7 @@ class Catalog:
         for scope in scopes:
             if not isinstance(scope, dict) or scope.get("id") is None:
                 continue
-            ids = self._call(self.client.magic_shelf_book_ids, int(scope["id"]))
+            ids = self._magic_ids(int(scope["id"]))
             previews, chosen = self._preview_for_ids(ids, summaries)
             items.append({
                 "id": int(scope["id"]), "title": str(scope.get("name") or ""),
@@ -1360,13 +1435,11 @@ class Catalog:
         want_ids, want_sid = self._want_ids(shelves)
         shelf_map = self._shelf_memberships(shelves, want_ids, want_sid)
         libraries = self._libraries()
-        magic_scopes = self._call(self.client.list_magic_shelves)
+        magic_scopes = self._magic_shelves()
         magic_map = {}
         for scope in magic_scopes:
             if isinstance(scope, dict) and scope.get("id") is not None:
-                magic_map[int(scope["id"])] = set(
-                    self._call(self.client.magic_shelf_book_ids, int(scope["id"]))
-                )
+                magic_map[int(scope["id"])] = set(self._magic_ids(int(scope["id"])))
         ctx = {"shelves": shelves, "want_ids": want_ids, "want_shelf_id": want_sid,
                "shelf_map": shelf_map}
         series_counts = {}
@@ -1505,16 +1578,19 @@ class Catalog:
         return out
 
     def _exact_size(self, book_id: int):
-        now = time.time()
-        cached = self._size_cache.get(int(book_id))
-        if cached and now - cached[0] < 300:
-            return cached[1]
+        key = int(book_id)
+        now = time.monotonic()
+        with self._lock:
+            cached = self._size_cache.get(key)
+            if cached and now - cached[0] < 300:
+                return cached[1]
         try:
-            size = self.client.content_length(int(book_id))
+            size = self.client.content_length(key)
         except (NotLinkedError, GrimmoryError):
             return None
         if isinstance(size, int) and size > 0:
-            self._size_cache[int(book_id)] = (now, size)
+            with self._lock:
+                self._size_cache[key] = (time.monotonic(), size)
             return size
         return None
 
@@ -1619,23 +1695,26 @@ class Catalog:
         status = str((payload or {}).get("status") or "").strip().lower()
         if status not in SETTABLE_STATUSES and status not in ("rereading", "skimmed", "finished"):
             raise BridgeError(400, "Estado de lectura inválido")
-        shelves = self._shelves()
-        want_shelf = self._want_shelf(shelves)
-        if status == "want_to_read":
-            shelf = want_shelf or self._ensure_want_shelf(shelves)
-            self._call(self.client.assign_shelf, book_id, int(shelf["id"]), True)
-            self._call(self.client.set_read_status, book_id, "UNSET")
-            return {"readStatus": "want_to_read"}
-        if want_shelf:
-            try:
-                self.client.assign_shelf(book_id, int(want_shelf["id"]), False)
-            except (NotLinkedError, GrimmoryError):
-                pass
-        grim_status = GRIM_STATUS_BY_PLUGIN.get(status, "UNSET")
-        self._call(self.client.set_read_status, book_id, grim_status)
-        if status == "finished":
-            status = "read"
-        return {"readStatus": status}
+        try:
+            shelves = self._shelves()
+            want_shelf = self._want_shelf(shelves)
+            if status == "want_to_read":
+                shelf = want_shelf or self._ensure_want_shelf(shelves)
+                self._call(self.client.assign_shelf, book_id, int(shelf["id"]), True)
+                self._call(self.client.set_read_status, book_id, "UNSET")
+                return {"readStatus": "want_to_read"}
+            if want_shelf:
+                try:
+                    self.client.assign_shelf(book_id, int(want_shelf["id"]), False)
+                except (NotLinkedError, GrimmoryError):
+                    pass
+            grim_status = GRIM_STATUS_BY_PLUGIN.get(status, "UNSET")
+            self._call(self.client.set_read_status, book_id, grim_status)
+            if status == "finished":
+                status = "read"
+            return {"readStatus": status}
+        finally:
+            self.invalidate_catalog()
 
     def set_rating(self, book_id: int, payload: dict) -> dict:
         book_id = int(book_id)
@@ -1643,11 +1722,14 @@ class Catalog:
         if "rating" not in payload:
             raise BridgeError(400, "Falta la valoración")
         value = payload.get("rating")
-        if value is None:
-            self._call(self.client.reset_personal_rating, book_id)
-            return {"rating": None}
-        if isinstance(value, bool) or not isinstance(value, (int, float)) \
-                or int(value) != float(value) or not 1 <= int(value) <= 5:
-            raise BridgeError(400, "La valoración debe ser un entero de 1 a 5")
-        self._call(self.client.set_personal_rating, book_id, int(value))
-        return {"rating": int(value)}
+        try:
+            if value is None:
+                self._call(self.client.reset_personal_rating, book_id)
+                return {"rating": None}
+            if isinstance(value, bool) or not isinstance(value, (int, float)) \
+                    or int(value) != float(value) or not 1 <= int(value) <= 5:
+                raise BridgeError(400, "La valoración debe ser un entero de 1 a 5")
+            self._call(self.client.set_personal_rating, book_id, int(value))
+            return {"rating": int(value)}
+        finally:
+            self.invalidate_catalog()

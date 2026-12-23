@@ -7,7 +7,7 @@ import threading
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
@@ -72,6 +72,8 @@ class FakeState:
         self.thumbnail_bytes = b"\xff\xd8\xff\xe0fake-jpeg"
         self.author_photo_bytes = b"\xff\xd8\xff\xe0fake-photo"
         self.requests = []
+        self.requests_full = []
+        self.failures = []
         self.refresh_delay_fail = False
         self.days_stats = None
         self.last_days_query = None
@@ -184,6 +186,28 @@ class FakeState:
                 return book
         return None
 
+    def add_failure(self, method, path_prefix, status=503, times=1, headers=None, close=False):
+        self.failures.append({
+            "method": method.upper() if method else None,
+            "prefix": path_prefix,
+            "remaining": int(times),
+            "status": int(status),
+            "headers": dict(headers or {}),
+            "close": bool(close),
+        })
+
+    def take_failure(self, method, path):
+        for failure in self.failures:
+            if failure["remaining"] <= 0:
+                continue
+            if failure["method"] and failure["method"] != method.upper():
+                continue
+            if not path.startswith(failure["prefix"]):
+                continue
+            failure["remaining"] -= 1
+            return failure
+        return None
+
 
 def _json(handler, status, obj, headers=None):
     body = json.dumps(obj).encode("utf-8")
@@ -239,6 +263,21 @@ class FakeGrimmory:
                     return False
                 return True
 
+            def _inject(self, method, path):
+                failure = fake.state.take_failure(method, path)
+                if not failure:
+                    return False
+                if failure["close"]:
+                    self.close_connection = True
+                    try:
+                        self.connection.close()
+                    except OSError:
+                        pass
+                    return True
+                _json(self, failure["status"], {"message": "fallo inyectado"},
+                      failure.get("headers"))
+                return True
+
             def _need_koreader(self):
                 user = fake.state.koreader_user
                 if not user:
@@ -257,6 +296,9 @@ class FakeGrimmory:
                 url = urlsplit(self.path)
                 path = url.path
                 fake.state.requests.append(("GET", path))
+                fake.state.requests_full.append(("GET", self.path))
+                if self._inject("GET", path):
+                    return
                 if path.startswith("/api/v1/annotations/book/"):
                     if not self._need_jwt():
                         return
@@ -498,7 +540,10 @@ class FakeGrimmory:
                     items = [{k: v for k, v in b.items() if not k.startswith("_")} for b in chunk]
                     links = [{"rel": "self", "href": path}]
                     if offset + size < len(books):
-                        links.append({"rel": "next", "href": f"/api/v1/books/page?size={size}&cursor={offset + size}"})
+                        next_params = [(k, v) for k, vs in query.items()
+                                       if k not in ("size", "cursor") for v in vs]
+                        next_params += [("size", str(size)), ("cursor", str(offset + size))]
+                        links.append({"rel": "next", "href": "/api/v1/books/page?" + urlencode(next_params)})
                     _json(self, 200, {
                         "content": items,
                         "page": {"number": 0, "size": size, "totalElements": len(books), "totalPages": 1},
@@ -561,6 +606,9 @@ class FakeGrimmory:
             def do_HEAD(self):
                 path = urlsplit(self.path).path
                 fake.state.requests.append(("HEAD", path))
+                fake.state.requests_full.append(("HEAD", self.path))
+                if self._inject("HEAD", path):
+                    return
                 if path.startswith("/api/v1/books/") and path.endswith("/content"):
                     if not self._need_jwt():
                         return
@@ -583,7 +631,10 @@ class FakeGrimmory:
             def do_PUT(self):
                 path = urlsplit(self.path).path
                 fake.state.requests.append(("PUT", path))
+                fake.state.requests_full.append(("PUT", self.path))
                 body = self._body()
+                if self._inject("PUT", path):
+                    return
                 if path.startswith("/api/v1/annotations/") and path.rsplit("/", 1)[1].isdigit():
                     if not self._need_jwt():
                         return
@@ -664,6 +715,9 @@ class FakeGrimmory:
             def do_PATCH(self):
                 path = urlsplit(self.path).path
                 fake.state.requests.append(("PATCH", path))
+                fake.state.requests_full.append(("PATCH", self.path))
+                if self._inject("PATCH", path):
+                    return
                 if path == "/api/v1/koreader-users/me/sync":
                     if not self._need_jwt():
                         return
@@ -678,7 +732,10 @@ class FakeGrimmory:
             def do_POST(self):
                 path = urlsplit(self.path).path
                 fake.state.requests.append(("POST", path))
+                fake.state.requests_full.append(("POST", self.path))
                 body = self._body()
+                if self._inject("POST", path):
+                    return
                 if path == "/api/v1/auth/login":
                     if body.get("username") == fake.state.username and body.get("password") == fake.state.password:
                         fake.state.token_counter += 1
@@ -800,6 +857,9 @@ class FakeGrimmory:
             def do_DELETE(self):
                 path = urlsplit(self.path).path
                 fake.state.requests.append(("DELETE", path))
+                fake.state.requests_full.append(("DELETE", self.path))
+                if self._inject("DELETE", path):
+                    return
                 if not self._need_jwt():
                     return
                 if path.startswith("/api/v1/annotations/"):
