@@ -1,0 +1,265 @@
+"""Servidor HTTP del puente: contrato del plugin + página de enlace."""
+from __future__ import annotations
+
+import html
+import json
+import logging
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from .service import BridgeError
+
+LOG = logging.getLogger("bookbridgegr.bridge")
+MAX_BODY_BYTES = 2 * 1024 * 1024
+PREFIX = "/api/v1/koreader"
+
+
+class BridgeServer(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+    def __init__(self, address, service, config):
+        self.service = service
+        self.config = config
+        super().__init__(address, BridgeHandler)
+
+
+class BridgeHandler(BaseHTTPRequestHandler):
+    server_version = "bookbridgeGR/0.1"
+    protocol_version = "HTTP/1.1"
+
+    @property
+    def service(self):
+        return self.server.service
+
+    def log_message(self, fmt, *args):
+        LOG.info("%s - %s", self.address_string(), fmt % args)
+
+    # ------------------------------------------------------------ respuestas
+    def _send(self, status: int, body: bytes, content_type: str, extra_headers=None):
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        for key, value in (extra_headers or {}).items():
+            self.send_header(key, value)
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def _json(self, status: int, obj):
+        body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self._send(status, body, "application/json; charset=utf-8")
+
+    def _error(self, status: int, message: str):
+        self._json(status, {"message": message, "status": status})
+
+    def _html(self, status: int, text: str):
+        self._send(status, text.encode("utf-8"), "text/html; charset=utf-8")
+
+    def _read_body(self) -> bytes:
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            raise BridgeError(400, "Content-Length inválido")
+        if length < 0 or length > MAX_BODY_BYTES:
+            raise BridgeError(413, "Cuerpo demasiado grande")
+        return self.rfile.read(length) if length else b""
+
+    def _read_json(self):
+        raw = self._read_body()
+        if not raw:
+            return {}
+        try:
+            data = json.loads(raw.decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            raise BridgeError(400, "JSON inválido")
+        if not isinstance(data, dict):
+            raise BridgeError(400, "Se esperaba un objeto JSON")
+        return data
+
+    # ------------------------------------------------------------- despacho
+    def do_GET(self):
+        self._dispatch("GET")
+
+    def do_HEAD(self):
+        self._dispatch("GET")
+
+    def do_POST(self):
+        self._dispatch("POST")
+
+    def do_PUT(self):
+        self._dispatch("PUT")
+
+    def _dispatch(self, method: str):
+        path = urllib.parse.urlsplit(self.path).path
+        try:
+            if method == "GET" and path in ("/", "/index.html"):
+                return self._page()
+            if method == "GET" and path == "/healthz":
+                status = self.service.status()
+                return self._json(200, {"ok": True, "linked": bool(status.get("linked"))})
+            if method == "POST" and path == "/link":
+                return self._link_submit()
+            if method == "POST" and path == "/unlink":
+                self._read_body()
+                self.service.unlink()
+                return self._redirect("/")
+            if path.startswith(PREFIX + "/"):
+                return self._api(method, path[len(PREFIX):])
+            return self._error(404, "No encontrado")
+        except BridgeError as err:
+            return self._json(err.status, {"message": err.message, "status": err.status})
+        except Exception:  # noqa: BLE001 - el puerto no debe caerse por un fallo puntual
+            LOG.exception("Error no controlado en %s %s", method, self.path)
+            return self._error(500, "Error interno del puente")
+
+    def _require_auth(self):
+        self.service.require_auth(self.headers)
+
+    def _api(self, method: str, rest: str):
+        parts = [p for p in rest.split("/") if p != ""]
+        if not parts:
+            raise BridgeError(404, "No encontrado")
+
+        # --- kosync-compatible ---
+        if method == "GET" and parts == ["users", "auth"]:
+            self._require_auth()
+            return self._json(200, self.service.auth_response(self.headers))
+        if method == "GET" and len(parts) == 3 and parts[:2] == ["syncs", "progress"]:
+            self._require_auth()
+            return self._json(200, self.service.get_progress(parts[2]))
+        if method == "PUT" and parts == ["syncs", "progress"]:
+            self._require_auth()
+            body = self._read_json()
+            return self._json(200, self.service.put_progress(body))
+
+        # --- plugin ---
+        if not parts or parts[0] != "plugin":
+            raise BridgeError(404, "No encontrado")
+        sub = parts[1:]
+
+        if method == "GET" and sub == ["version"]:
+            self._require_auth()
+            return self._json(200, self.service.version_info())
+        if method == "GET" and sub == ["package"]:
+            self._require_auth()
+            data = self.service.package_bytes()
+            return self._send(200, data, "application/zip", {
+                "Content-Disposition": 'attachment; filename="bookbridgegr.koplugin.zip"',
+            })
+        if method == "GET" and sub == ["catalog", "root"]:
+            self._require_auth()
+            return self._json(200, {"sections": []})
+        if method == "POST" and sub == ["match-check"]:
+            self._require_auth()
+            return self._json(200, self.service.match_check(self._read_json()))
+        if method == "POST" and sub == ["book-states"]:
+            self._require_auth()
+            return self._json(200, self.service.book_states(self._read_json()))
+        if method == "POST" and sub == ["progress"]:
+            self._require_auth()
+            return self._json(200, self.service.bulk_progress(self._read_json()))
+        if method == "POST" and sub == ["sweeps"]:
+            self._require_auth()
+            return self._json(200, self.service.record_sweep(self._read_json()))
+
+        raise BridgeError(404, "No encontrado")
+
+    # ---------------------------------------------------------- página web
+    def _page(self, error: str | None = None, form=None, status_code: int = 200):
+        status = self.service.status()
+        form = form or {}
+        esc = html.escape
+        if status.get("linked"):
+            rows = "".join(
+                f"<tr><th>{esc(str(k))}</th><td>{esc(str(v))}</td></tr>"
+                for k, v in [
+                    ("Grimmory", status.get("grimmory_url")),
+                    ("Cuenta", status.get("username")),
+                    ("Usuario KOReader", status.get("koreader_username")),
+                    ("Versión del puente", status.get("server_version")),
+                    ("Versión del plugin", status.get("plugin_version")),
+                    ("Libros en el índice hash", status.get("index_books")),
+                    ("libraryVersion", status.get("library_version") or "—"),
+                ]
+            )
+            form_values = {
+                "grimmory_url": status.get("grimmory_url") or "",
+                "username": status.get("username") or "",
+                "koreader_username": status.get("koreader_username") or "koreader",
+            }
+            state_html = f"<h2>Cuenta enlazada</h2><table>{rows}</table>"
+            action_label = "Volver a enlazar"
+        else:
+            state_html = "<p>No hay ninguna cuenta de Grimmory enlazada.</p>"
+            form_values = {
+                "grimmory_url": self.service.config.grimmory_base_url,
+                "username": "",
+                "koreader_username": "koreader",
+            }
+            action_label = "Enlazar cuenta"
+        form_values.update({k: v for k, v in form.items() if v is not None})
+        error_html = f'<p class="error">{esc(error)}</p>' if error else ""
+        page = f"""<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>bookbridgeGR</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body{{font-family:system-ui,sans-serif;max-width:42rem;margin:2rem auto;padding:0 1rem;line-height:1.45;color:#111}}
+table{{border-collapse:collapse;width:100%}} th,td{{text-align:left;padding:.35rem .5rem;border-bottom:1px solid #ddd}}
+label{{display:block;margin:.6rem 0 .15rem;font-weight:600}} input{{width:100%;padding:.4rem;box-sizing:border-box}}
+button{{margin-top:1rem;padding:.5rem 1rem;font-weight:600}} .error{{color:#a00;font-weight:600}}
+small{{color:#555}} .unlink{{background:none;border:1px solid #a00;color:#a00;margin-top:1.5rem}}
+</style></head><body>
+<h1>bookbridgeGR</h1>
+{state_html}
+{error_html}
+<h2>{esc(action_label)}</h2>
+<form method="post" action="/link">
+<p><small>Cuenta de Grimmory (se usa una vez para obtener el token; la contraseña no se guarda).</small></p>
+<label for="grimmory_url">Dirección de Grimmory</label>
+<input id="grimmory_url" name="grimmory_url" required value="{esc(str(form_values.get('grimmory_url') or ''))}">
+<label for="username">Usuario de Grimmory</label>
+<input id="username" name="username" required value="{esc(str(form_values.get('username') or ''))}">
+<label for="password">Contraseña de Grimmory</label>
+<input id="password" name="password" type="password" required>
+<p><small>Credenciales KOReader que usará el plugin al iniciar sesión. Deben ser también las de Grimmory (el puente las guarda allí).</small></p>
+<label for="koreader_username">Usuario KOReader</label>
+<input id="koreader_username" name="koreader_username" required value="{esc(str(form_values.get('koreader_username') or ''))}">
+<label for="koreader_password">Contraseña KOReader (mínimo 6)</label>
+<input id="koreader_password" name="koreader_password" type="password" required minlength="6">
+<button type="submit">{esc(action_label)}</button>
+</form>
+<form method="post" action="/unlink"><button class="unlink" type="submit">Desenlazar cuenta</button></form>
+<p><small>Servidor local de uso personal. Para el plugin: <code>http://&lt;host&gt;:8080</code> (añade <code>/api/v1</code>).</small></p>
+</body></html>"""
+        self._html(status_code, page)
+
+    def _link_submit(self):
+        raw = self._read_body().decode("utf-8", "replace")
+        form = {k: v[0] if v else "" for k, v in urllib.parse.parse_qs(raw, keep_blank_values=True).items()}
+        try:
+            self.service.link(
+                form.get("grimmory_url", ""), form.get("username", ""), form.get("password", ""),
+                form.get("koreader_username", ""), form.get("koreader_password", ""),
+            )
+        except BridgeError as err:
+            return self._page(error=err.message, form=form, status_code=err.status)
+        return self._redirect("/?linked=1")
+
+    def _redirect(self, location: str):
+        self.send_response(303)
+        self.send_header("Location", location)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+
+def serve(service, host: str, port: int) -> None:
+    server = BridgeServer((host, port), service, service.config)
+    LOG.info("bookbridgeGR escuchando en http://%s:%s", host, port)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
