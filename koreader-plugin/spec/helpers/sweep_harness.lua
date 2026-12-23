@@ -1,5 +1,5 @@
 --[[--
-Deterministic environment for driving BookOrbitSweep from a standalone spec.
+Deterministic environment for driving bookbridgeGRSweep from a standalone spec.
 
 It installs the KOReader modules the sweep touches, a fake statistics database
 backed by helpers/fake_sqlite, a fake scheduler so chunk callbacks advance on
@@ -7,7 +7,7 @@ demand instead of on wall time, and a recording API client. Time is frozen
 (gettime returns 0), so chunk boundaries fall on the item count rather than on
 how fast the machine running the spec happens to be.
 
-Call install() before requiring bookorbit_sweep.
+Call install() before requiring bookbridgegr_sweep.
 ]]
 
 local FakeScheduler = require("helpers/fake_scheduler")
@@ -140,7 +140,7 @@ opts:
 - matches: map of hashes to custom { bookId, bookFileId } match results
 - match_error: HTTP or transport error returned by match-check
 - page_stats_response: function returning the server response for an upload
-- sidecar: overrides for the BookOrbitSidecar stub
+- sidecar: overrides for the bookbridgeGRSidecar stub
 - capabilities: what the server's plugin version answer advertises
 - pending: hashes the server reports as having changes for this device
 ]]
@@ -150,7 +150,7 @@ function SweepHarness.install(opts)
     -- the same process has to make them resolve again or it silently keeps
     -- talking to the previous fixture.
     for name in pairs(package.loaded) do
-        if type(name) == "string" and name:match("^bookorbit_") then
+        if type(name) == "string" and name:match("^bookbridgegr_") then
             package.loaded[name] = nil
         end
     end
@@ -268,7 +268,7 @@ function SweepHarness.install(opts)
         for _i, note in ipairs(result.notes or {}) do table.insert(lines, note) end
         return table.concat(lines, "\n")
     end
-    package.loaded["bookorbit_sync_sheet"] = {
+    package.loaded["bookbridgegr_sync_sheet"] = {
         open = function()
             local sheet = { progress = nil }
             handle.dialog = sheet
@@ -277,7 +277,7 @@ function SweepHarness.install(opts)
             return sheet
         end,
     }
-    package.loaded["bookorbit_toast"] = {
+    package.loaded["bookbridgegr_toast"] = {
         show = function(text) handle.shown = { text = text } end,
         error = function(text) handle.shown = { text = text } end,
     }
@@ -298,9 +298,9 @@ function SweepHarness.install(opts)
         sidecar[key] = value
     end
     handle.sidecar = sidecar
-    package.loaded["bookorbit_sidecar"] = sidecar
+    package.loaded["bookbridgegr_sidecar"] = sidecar
 
-    package.loaded["bookorbit_annotations"] = {
+    package.loaded["bookbridgegr_annotations"] = {
         exchangeBook = function(exchange_opts)
             table.insert(handle.calls.annotation_exchanges, exchange_opts)
             return { uploaded = #(exchange_opts.annotations or {}), applied = 0, deleted = 0, failed = 0, had_errors = false }
@@ -308,7 +308,7 @@ function SweepHarness.install(opts)
         readWatermark = function() return "" end,
         advanceWatermark = function() end,
     }
-    package.loaded["bookorbit_bookmarks"] = {
+    package.loaded["bookbridgegr_bookmarks"] = {
         enabled = function() return opts.bookmark_sync == true end,
         markUnsupported = function() end,
         canSkipExchange = function() return false end,
@@ -318,19 +318,19 @@ function SweepHarness.install(opts)
             return { uploaded = 0, applied = 0, deleted = 0, failed = 0, had_errors = false }
         end,
     }
-    package.loaded["bookorbit_highlight_summary"] = {
+    package.loaded["bookbridgegr_highlight_summary"] = {
         normalize = function(value) return value end,
         add = function(value) return value end,
         addBookmarks = function(value) return value end,
         hasCounts = function() return false end,
         hasRemoteChanges = function() return false end,
     }
-    package.loaded["bookorbit_api"] = { new = function() return installClient(handle) end }
-    package.loaded["bookorbit_book_sync"] = { isRunning = function() return false end }
+    package.loaded["bookbridgegr_api"] = { new = function() return installClient(handle) end }
+    package.loaded["bookbridgegr_book_sync"] = { isRunning = function() return false end }
 
-    local BookOrbitState = require("bookorbit_state")
+    local bookbridgeGRState = require("bookbridgegr_state")
     local initial = opts.state or {}
-    handle.state = BookOrbitState.snapshot({
+    handle.state = bookbridgeGRState.snapshot({
         books = initial.books or {},
         unmatched = initial.unmatched or {},
         files = initial.files or {},
@@ -339,7 +339,7 @@ function SweepHarness.install(opts)
     }, function()
         handle.flushes = handle.flushes + 1
     end)
-    package.loaded["bookorbit_state_manager"] = {
+    package.loaded["bookbridgegr_state_manager"] = {
         session = function() return handle.state end,
         summary = function() return {} end,
     }

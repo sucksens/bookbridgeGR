@@ -12,10 +12,10 @@ error, because it stays English on the device.
 ]]
 
 local here = (arg and arg[0] or ""):match("^(.*[/\\])") or "./"
-local plugin = here .. "../bookorbit.koplugin/"
+local plugin = here .. "../bookbridgegr.koplugin/"
 package.path = plugin .. "?.lua;" .. package.path
 
-local Po = require("bookorbit_po")
+local Po = require("bookbridgegr_po")
 local LANGUAGES = dofile(plugin .. "l10n/languages.lua")
 
 local problems = {}
@@ -42,10 +42,10 @@ local function label(entry)
 end
 
 -- The template, and whether it matches the source.
-local pot_path = here .. "bookorbit.pot"
+local pot_path = here .. "bookbridgegr.pot"
 local pot = read(pot_path)
 if not pot then
-    problem("koreader-plugin/l10n/bookorbit.pot is missing: run pnpm koreader:l10n:extract")
+    problem("koreader-plugin/l10n/bookbridgegr.pot is missing: run pnpm koreader:l10n:extract")
     pot = ""
 end
 local fresh_path = os.tmpname()
@@ -55,7 +55,7 @@ if extracted ~= 0 and extracted ~= true then
 else
     local function undated(text) return (text:gsub('"POT%-Creation%-Date: [^\n]*\n', "")) end
     if undated(read(fresh_path) or "") ~= undated(pot) then
-        problem("koreader-plugin/l10n/bookorbit.pot is out of date: run pnpm koreader:l10n:extract and commit it")
+        problem("koreader-plugin/l10n/bookbridgegr.pot is out of date: run pnpm koreader:l10n:extract and commit it")
     end
 end
 os.remove(fresh_path)
@@ -122,7 +122,7 @@ for _i, lang in ipairs(catalogs()) do
     local content = read(plugin .. "l10n/" .. lang .. ".po")
     local ok, entries, header = pcall(Po.parse, content)
     if not language then
-        problem("%s.po: add a %s row to bookorbit.koplugin/l10n/languages.lua (see the translator guide)", lang, lang)
+        problem("%s.po: add a %s row to bookbridgegr.koplugin/l10n/languages.lua (see the translator guide)", lang, lang)
     elseif not ok then
         problem("%s.po: cannot be read: %s", lang, tostring(entries))
     else

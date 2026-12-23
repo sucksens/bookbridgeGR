@@ -8,9 +8,9 @@ local runShell = require("helpers/run_shell")
 local ZONES = { "PST8PDT,M3.2.0,M11.1.0", "IST-5:30" }
 
 return function()
-    if os.getenv("BOOKORBIT_SPEC_ZONE") then return end
+    if os.getenv("BOOKBRIDGEGR_SPEC_ZONE") then return end
     for _, zone in ipairs(ZONES) do
-        assert(runShell(string.format("TZ='%s' BOOKORBIT_SPEC_ZONE=1 '%s' '%s' >/dev/null", zone, arg[-1], arg[0])),
+        assert(runShell(string.format("TZ='%s' BOOKBRIDGEGR_SPEC_ZONE=1 '%s' '%s' >/dev/null", zone, arg[-1], arg[0])),
             arg[0] .. " fails with TZ=" .. zone)
     end
 end

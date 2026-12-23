@@ -6,8 +6,8 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-catalogs="$here/../bookorbit.koplugin/l10n"
-pot="$here/bookorbit.pot"
+catalogs="$here/../bookbridgegr.koplugin/l10n"
+pot="$here/bookbridgegr.pot"
 
 if ! command -v msgmerge >/dev/null 2>&1; then
     echo "msgmerge not found: install GNU gettext (brew install gettext, apt install gettext)" >&2

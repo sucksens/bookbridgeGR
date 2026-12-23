@@ -1,6 +1,6 @@
 -- KOReader's `lua-ljsqlite3/init` over the system's SQLite, for specs that need
 -- a real file: open, set_busy_timeout, exec, rowexec, prepare, bind, reset, step
--- and close, as bookorbit_offline_store calls them. What the binding does that a
+-- and close, as bookbridgegr_offline_store calls them. What the binding does that a
 -- caller can trip over is kept: integers are read back as int64 cdata, numbers
 -- are bound as doubles, exec splits its text at every semicolon, and a failed
 -- call raises SQLite's own message.

@@ -1,4 +1,4 @@
--- bookorbit_offline_store without a file: the same calls, kept in memory per
+-- bookbridgegr_offline_store without a file: the same calls, kept in memory per
 -- account. Values are copied in and out, as writing them to a file does.
 
 local FakeOfflineStore = {}

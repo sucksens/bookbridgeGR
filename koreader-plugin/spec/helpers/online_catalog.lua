@@ -1,5 +1,5 @@
 -- What a catalog with a working connection answers to the questions
--- bookorbit_catalog_offline adds to it, for specs about something else. A spec
+-- bookbridgegr_catalog_offline adds to it, for specs about something else. A spec
 -- where the connection matters installs the real mixin: see offline_catalog.lua.
 
 return function(catalog)

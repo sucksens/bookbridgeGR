@@ -1,0 +1,5729 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: bookbridgegr.koplugin\n"
+"Report-Msgid-Bugs-To: https://github.com/bookbridgegr/bookbridgegr/issues\n"
+"POT-Creation-Date: 2026-11-25 00:19+0000\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=4; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : n%10==0 || (n%10>=5 && n%10<=9) || (n%100>=11 && n%100<=14)? 2 : 3);\n"
+
+#: _meta.lua
+msgid "bookbridgeGR Sync"
+msgstr "Синхронизация bookbridgeGR"
+
+#: _meta.lua
+msgid "Browse and download your bookbridgeGR library from KOReader, then synchronize reading progress, book status, ratings, reading statistics and highlights to bookbridgeGR. Highlights sync two ways: notes, edits and deletions made in the bookbridgeGR web reader appear on this device and vice versa."
+msgstr "Просматривайте и скачивайте библиотеку bookbridgeGR из KOReader, а затем синхронизируйте прогресс чтения, статус книг, оценки, статистику чтения и выделения с bookbridgeGR. Выделения синхронизируются в обе стороны: заметки, изменения и удаления из веб-читалки bookbridgeGR появляются на устройстве и наоборот."
+
+#: bookbridgegr_activity.lua
+msgid "Synced your library"
+msgstr "Библиотека синхронизирована"
+
+#: bookbridgegr_activity.lua
+msgid "Synced this book"
+msgstr "Книга синхронизирована"
+
+#: bookbridgegr_activity.lua
+msgid "Sent reading progress"
+msgstr "Прогресс чтения отправлен"
+
+#: bookbridgegr_activity.lua
+msgid "Pulled reading progress"
+msgstr "Прогресс чтения получен"
+
+#: bookbridgegr_activity.lua
+msgid "Connection test passed"
+msgstr "Проверка соединения пройдена"
+
+#: bookbridgegr_activity.lua
+msgid "Skipped a book not in bookbridgeGR"
+msgstr "Пропущена книга, которой нет в bookbridgeGR"
+
+#: bookbridgegr_activity.lua
+msgid "Library sync failed"
+msgstr "Не удалось синхронизировать библиотеку"
+
+#: bookbridgegr_activity.lua
+msgid "Book sync failed"
+msgstr "Не удалось синхронизировать книгу"
+
+#: bookbridgegr_activity.lua
+msgid "Could not send progress"
+msgstr "Не удалось отправить прогресс"
+
+#: bookbridgegr_activity.lua
+msgid "Could not pull progress"
+msgstr "Не удалось получить прогресс"
+
+#: bookbridgegr_activity.lua
+msgid "Could not match the open book"
+msgstr "Не удалось сопоставить открытую книгу"
+
+#: bookbridgegr_activity.lua
+msgid "Changes are waiting to send"
+msgstr "Изменения ожидают отправки"
+
+#: bookbridgegr_activity.lua
+msgid "Connection test failed"
+msgstr "Проверка соединения не пройдена"
+
+#: bookbridgegr_activity.lua
+msgid "Update check failed"
+msgstr "Не удалось проверить обновления"
+
+#: bookbridgegr_activity.lua
+msgid "Highlight sync needs attention"
+msgstr "Требуется проверить синхронизацию выделений"
+
+#: bookbridgegr_activity.lua
+msgid "login failed"
+msgstr "ошибка входа"
+
+#: bookbridgegr_activity.lua
+msgid "server not reachable"
+msgstr "сервер недоступен"
+
+#: bookbridgegr_activity.lua
+msgid "server request failed"
+msgstr "ошибка запроса к серверу"
+
+#: bookbridgegr_activity.lua
+msgid "invalid server response"
+msgstr "некорректный ответ сервера"
+
+#: bookbridgegr_activity.lua
+msgid "server update required"
+msgstr "требуется обновление сервера"
+
+#: bookbridgegr_activity.lua
+msgid "request too large"
+msgstr "слишком большой запрос"
+
+#: bookbridgegr_activity.lua
+msgid "background request interrupted"
+msgstr "фоновый запрос прерван"
+
+#: bookbridgegr_activity.lua
+msgid "partial sync failure"
+msgstr "частичная ошибка синхронизации"
+
+#: bookbridgegr_activity.lua
+msgid "lifecycle sync could not be saved"
+msgstr "не удалось сохранить фоновую синхронизацию"
+
+#: bookbridgegr_activity.lua
+msgid "server error %1"
+msgstr "ошибка сервера %1"
+
+#: bookbridgegr_activity.lua bookbridgegr_status_page.lua
+msgid "unknown error"
+msgstr "неизвестная ошибка"
+
+#: bookbridgegr_activity.lua
+msgid "%1 reading events, %2 highlights uploaded"
+msgstr "Событий чтения: %1, выделений отправлено: %2"
+
+#: bookbridgegr_activity.lua
+msgid "%1 books, %2 reading events, %3 highlights"
+msgstr "Книг: %1, событий чтения: %2, выделений: %3"
+
+#. TRANSLATORS: two sentences of a sync summary; %1 is the first, %2 the second.
+#: bookbridgegr_activity.lua
+msgid "%1. %2"
+msgstr "%1. %2"
+
+#: bookbridgegr_activity.lua bookbridgegr_sweep.lua
+msgid "1 book needs to be opened and synced once to recover its reading history."
+msgid_plural "%1 books need to be opened and synced once to recover their reading history."
+msgstr[0] "Чтобы восстановить историю чтения, нужно один раз открыть и синхронизировать книг: %1."
+msgstr[1] "Чтобы восстановить историю чтения, нужно один раз открыть и синхронизировать книг: %1."
+msgstr[2] "Чтобы восстановить историю чтения, нужно один раз открыть и синхронизировать книг: %1."
+msgstr[3] "Чтобы восстановить историю чтения, нужно один раз открыть и синхронизировать книг: %1."
+
+#: bookbridgegr_activity.lua
+msgid "Progress pushed"
+msgstr "Прогресс отправлен"
+
+#: bookbridgegr_activity.lua
+msgid "Progress pulled"
+msgstr "Прогресс получен"
+
+#: bookbridgegr_activity.lua
+msgid "Connection test succeeded"
+msgstr "Проверка соединения выполнена успешно"
+
+#: bookbridgegr_activity.lua
+msgid "Highlights: %1 sent, %2 received"
+msgstr "Выделения: отправлено %1, получено %2"
+
+#: bookbridgegr_activity.lua bookbridgegr_menu_sheet.lua
+msgid "Sync failed"
+msgstr "Синхронизация не выполнена"
+
+#. TRANSLATORS: weekday, day of the month, then the month as it reads inside a date.
+#: bookbridgegr_board_data.lua
+msgid "%1, %2 %3"
+msgstr "%1, %2 %3"
+
+#: bookbridgegr_board_data.lua
+msgid "Good morning"
+msgstr "Доброе утро"
+
+#: bookbridgegr_board_data.lua
+msgid "Good afternoon"
+msgstr "Добрый день"
+
+#: bookbridgegr_board_data.lua
+msgid "Good evening"
+msgstr "Добрый вечер"
+
+#: bookbridgegr_board_data.lua
+msgid "Good morning, %1"
+msgstr "Доброе утро, %1"
+
+#: bookbridgegr_board_data.lua
+msgid "Good afternoon, %1"
+msgstr "Добрый день, %1"
+
+#: bookbridgegr_board_data.lua
+msgid "Good evening, %1"
+msgstr "Добрый вечер, %1"
+
+#. TRANSLATORS: minutes, abbreviated.
+#: bookbridgegr_board_data.lua bookbridgegr_board_widgets.lua
+#: bookbridgegr_catalog_util.lua bookbridgegr_detail_data.lua
+msgid "%1 min"
+msgstr "%1 мин"
+
+#. TRANSLATORS: hours, abbreviated.
+#: bookbridgegr_board_data.lua bookbridgegr_board_decor.lua
+#: bookbridgegr_board_widgets.lua bookbridgegr_catalog_util.lua
+#: bookbridgegr_detail_data.lua
+msgid "%1 h"
+msgstr "%1 ч"
+
+#. TRANSLATORS: hours and minutes, abbreviated.
+#: bookbridgegr_board_data.lua bookbridgegr_catalog_util.lua
+#: bookbridgegr_detail_data.lua
+msgid "%1 h %2 min"
+msgstr "%1 ч %2 мин"
+
+#. TRANSLATORS: minutes in the shortest form, for small tiles (5m).
+#: bookbridgegr_board_data.lua bookbridgegr_detail_data.lua
+msgid "%1m"
+msgstr "%1 мин"
+
+#. TRANSLATORS: hours in the shortest form, for small tiles (2h).
+#: bookbridgegr_board_data.lua bookbridgegr_detail_data.lua
+msgid "%1h"
+msgstr "%1 ч"
+
+#. TRANSLATORS: hours and minutes in the shortest form, for small tiles (2h 5m).
+#: bookbridgegr_board_data.lua bookbridgegr_detail_data.lua
+msgid "%1h %2m"
+msgstr "%1 ч %2 мин"
+
+#: bookbridgegr_board_data.lua bookbridgegr_catalog_util.lua bookbridgegr_menu_ui.lua
+msgid "just now"
+msgstr "только что"
+
+#: bookbridgegr_board_data.lua bookbridgegr_catalog_util.lua bookbridgegr_menu_ui.lua
+msgid "%1 min ago"
+msgstr "%1 мин назад"
+
+#: bookbridgegr_board_data.lua bookbridgegr_catalog_util.lua bookbridgegr_menu_ui.lua
+msgid "%1 h ago"
+msgstr "%1 ч назад"
+
+#: bookbridgegr_board_data.lua bookbridgegr_catalog_util.lua bookbridgegr_menu_ui.lua
+msgid "yesterday"
+msgstr "вчера"
+
+#. TRANSLATORS: %1 is the month as it reads inside a date, %2 the year.
+#: bookbridgegr_board_data.lua
+msgid "Early %1 %2"
+msgstr "Начало %1 %2"
+
+#: bookbridgegr_board_data.lua
+msgid "Mid %1 %2"
+msgstr "Середина %1 %2"
+
+#: bookbridgegr_board_data.lua
+msgid "Late %1 %2"
+msgstr "Конец %1 %2"
+
+#. TRANSLATORS: %1 is the short month on its own (as in a calendar), %2 the year.
+#: bookbridgegr_board_data.lua
+msgctxt "Month and year"
+msgid "%1 %2"
+msgstr "%1 %2"
+
+#: bookbridgegr_board_data.lua
+msgid "<1%"
+msgstr "<1%"
+
+#: bookbridgegr_board_data.lua bookbridgegr_board_edit.lua
+#: bookbridgegr_board_widgets.lua bookbridgegr_catalog_lists.lua
+#: bookbridgegr_detail_view.lua
+msgid "Today"
+msgstr "Сегодня"
+
+#: bookbridgegr_board_data.lua
+msgid "Tomorrow"
+msgstr "Завтра"
+
+#. TRANSLATORS: %1 is the day of the month, %2 the short month as it reads inside a date.
+#: bookbridgegr_board_data.lua bookbridgegr_detail_data.lua
+msgctxt "Day and month"
+msgid "%1 %2"
+msgstr "%1 %2"
+
+#: bookbridgegr_board_data.lua
+msgid "New moon"
+msgstr "Новолуние"
+
+#: bookbridgegr_board_data.lua
+msgid "Waxing crescent"
+msgstr "Растущий серп"
+
+#: bookbridgegr_board_data.lua
+msgid "First quarter"
+msgstr "Первая четверть"
+
+#: bookbridgegr_board_data.lua
+msgid "Waxing gibbous"
+msgstr "Растущая луна"
+
+#: bookbridgegr_board_data.lua
+msgid "Full moon"
+msgstr "Полнолуние"
+
+#: bookbridgegr_board_data.lua
+msgid "Waning gibbous"
+msgstr "Убывающая луна"
+
+#: bookbridgegr_board_data.lua
+msgid "Last quarter"
+msgstr "Последняя четверть"
+
+#: bookbridgegr_board_data.lua
+msgid "Waning crescent"
+msgstr "Убывающий серп"
+
+#: bookbridgegr_board_data.lua
+msgid "Full moon %1 %2 %3"
+msgstr "Полнолуние %1 %2 %3"
+
+#: bookbridgegr_board_data.lua
+msgid "New moon %1 %2 %3"
+msgstr "Новолуние %1 %2 %3"
+
+#: bookbridgegr_board_data.lua
+msgid "Ampersand"
+msgstr "Амперсанд"
+
+#: bookbridgegr_board_data.lua
+msgid "Book, to write"
+msgstr "Книга, писать"
+
+#: bookbridgegr_board_data.lua
+msgid "Pilcrow"
+msgstr "Абзацный знак"
+
+#: bookbridgegr_board_data.lua
+msgid "Ain"
+msgstr "Айн"
+
+#: bookbridgegr_board_data.lua
+msgid "Sharp s"
+msgstr "Острая s"
+
+#: bookbridgegr_board_data.lua
+msgid "Ka"
+msgstr "Ка"
+
+#: bookbridgegr_board_data.lua
+msgid "Section sign"
+msgstr "Знак параграфа"
+
+#: bookbridgegr_board_data.lua
+msgctxt "Glyph meaning"
+msgid "To read"
+msgstr "Читать"
+
+#: bookbridgegr_board_data.lua
+msgid "A, in Bengali"
+msgstr "А, на бенгали"
+
+#: bookbridgegr_board_data.lua
+msgid "At sign"
+msgstr "Знак @"
+
+#: bookbridgegr_board_data.lua
+msgid "Alef"
+msgstr "Алеф"
+
+#: bookbridgegr_board_data.lua
+msgid "Eth"
+msgstr "Эт"
+
+#: bookbridgegr_board_data.lua
+msgid "Writing"
+msgstr "Письмо"
+
+#: bookbridgegr_board_data.lua
+msgid "Omega"
+msgstr "Омега"
+
+#: bookbridgegr_board_data.lua
+msgid "Zhe"
+msgstr "Же"
+
+#: bookbridgegr_board_data.lua
+msgid "Long s"
+msgstr "Длинная s"
+
+#: bookbridgegr_board_data.lua
+msgid "About a day to go"
+msgstr "Остался примерно день"
+
+#: bookbridgegr_board_data.lua
+msgid "About 1 day to go"
+msgid_plural "About %1 days to go"
+msgstr[0] "Остался примерно %1 день"
+msgstr[1] "Осталось примерно %1 дня"
+msgstr[2] "Осталось примерно %1 дней"
+msgstr[3] "Осталось примерно %1 дня"
+
+#: bookbridgegr_board_data.lua
+msgid "About 1 week to go"
+msgid_plural "About %1 weeks to go"
+msgstr[0] "Осталась примерно %1 неделя"
+msgstr[1] "Осталось примерно %1 недели"
+msgstr[2] "Осталось примерно %1 недель"
+msgstr[3] "Осталось примерно %1 недели"
+
+#: bookbridgegr_board_data.lua
+msgid "About 1 month to go"
+msgid_plural "About %1 months to go"
+msgstr[0] "Остался примерно %1 месяц"
+msgstr[1] "Осталось примерно %1 месяца"
+msgstr[2] "Осталось примерно %1 месяцев"
+msgstr[3] "Осталось примерно %1 месяца"
+
+#: bookbridgegr_board_data.lua
+msgid "Earned today"
+msgstr "Получено сегодня"
+
+#: bookbridgegr_board_data.lua
+msgid "Earned yesterday"
+msgstr "Получено вчера"
+
+#: bookbridgegr_board_data.lua
+msgid "Earned %1"
+msgstr "Получено: %1"
+
+#: bookbridgegr_board_data.lua
+msgid "Earned %1 %2"
+msgstr "Получено: %1 %2"
+
+#. TRANSLATORS: %1 is the day of the month, %2 the month as it reads inside a date.
+#: bookbridgegr_board_data.lua
+msgctxt "Day and month name"
+msgid "%1 %2"
+msgstr "%1 %2"
+
+#. TRANSLATORS: pages turned today; %1 is the count, such as +12, shown bold.
+#: bookbridgegr_board_decor.lua
+msgid "%1 today"
+msgstr "%1 сегодня"
+
+#: bookbridgegr_board_decor.lua
+msgid "Reading with you"
+msgstr "Читаем вместе"
+
+#: bookbridgegr_board_decor.lua
+msgid "Fast asleep"
+msgstr "Крепкий сон"
+
+#: bookbridgegr_board_decor.lua
+msgid "Wakes up when you read"
+msgstr "Просыпается, когда вы читаете"
+
+#: bookbridgegr_board_decor.lua
+msgid "%1 day in a row!"
+msgid_plural "%1 days in a row!"
+msgstr[0] "%1 день подряд!"
+msgstr[1] "%1 дня подряд!"
+msgstr[2] "%1 дней подряд!"
+msgstr[3] "%1 дня подряд!"
+
+#: bookbridgegr_board_decor.lua
+msgid "A new best"
+msgstr "Новый рекорд"
+
+#: bookbridgegr_board_decor.lua
+msgid "Your best is %1"
+msgstr "Ваш рекорд: %1"
+
+#: bookbridgegr_board_decor.lua
+msgid "Book finished!"
+msgstr "Книга закончена!"
+
+#: bookbridgegr_board_decor.lua
+msgid "%1 read today"
+msgstr "Сегодня прочитано: %1"
+
+#: bookbridgegr_board_decor.lua
+msgid "Past bedtime"
+msgstr "Позднее чтение"
+
+#: bookbridgegr_board_decor.lua
+msgid "Open a book to start"
+msgstr "Откройте книгу, чтобы начать"
+
+#: bookbridgegr_board_decor.lua
+msgid "Ready when you are"
+msgstr "Готов, когда готовы вы"
+
+#: bookbridgegr_board_decor.lua
+msgid "%1% lit"
+msgstr "Прочитано: %1%"
+
+#: bookbridgegr_board_decor.lua
+msgid "since %1"
+msgstr "с %1"
+
+#: bookbridgegr_board_decor.lua bookbridgegr_board_edit.lua
+msgid "Pages turned"
+msgstr "Перелистано страниц"
+
+#: bookbridgegr_board_decor.lua bookbridgegr_board_edit.lua
+msgid "Glyph of the day"
+msgstr "Глиф дня"
+
+#: bookbridgegr_board_decor.lua
+msgid "No glyph today."
+msgstr "Сегодня глифа нет."
+
+#: bookbridgegr_board_decor.lua
+msgid "The fonts on this device have no glyph to show today."
+msgstr "В шрифтах этого устройства нет глифа для показа сегодня."
+
+#: bookbridgegr_board_decor.lua bookbridgegr_board_edit.lua
+msgid "Tree rings"
+msgstr "Кольца дерева"
+
+#: bookbridgegr_board_decor.lua
+msgid "A ring grows for every month you read."
+msgstr "За каждый месяц чтения появляется новое кольцо."
+
+#: bookbridgegr_board_decor.lua bookbridgegr_download_sheet.lua
+#: bookbridgegr_status_page.lua
+msgid "%1, %2"
+msgstr "%1, %2"
+
+#: bookbridgegr_board_decor.lua
+msgid "One ring a month"
+msgstr "Одно кольцо в месяц"
+
+#: bookbridgegr_board_decor.lua
+msgid "Widest"
+msgstr "Самое широкое"
+
+#: bookbridgegr_board_decor.lua
+msgid "Thinnest"
+msgstr "Самое узкое"
+
+#: bookbridgegr_board_decor.lua
+msgid "12 months"
+msgstr "12 месяцев"
+
+#: bookbridgegr_board_decor.lua
+msgid "Widest ring"
+msgstr "Самое широкое кольцо"
+
+#: bookbridgegr_board_decor.lua
+msgid "End"
+msgstr "Конец"
+
+#: bookbridgegr_board_decor.lua
+msgid "now"
+msgstr "сейчас"
+
+#: bookbridgegr_board_decor.lua
+msgid "Next stop"
+msgstr "Следующая остановка"
+
+#: bookbridgegr_board_decor.lua
+msgid "Open a book and its chapters line up here."
+msgstr "Откройте книгу, и её главы выстроятся здесь."
+
+#: bookbridgegr_board_decor.lua
+msgid "Open a book to start."
+msgstr "Откройте книгу, чтобы начать."
+
+#: bookbridgegr_board_decor.lua
+msgid "%1 stop to the end"
+msgid_plural "%1 stops to the end"
+msgstr[0] "%1 остановка до конца"
+msgstr[1] "%1 остановки до конца"
+msgstr[2] "%1 остановок до конца"
+msgstr[3] "%1 остановки до конца"
+
+#. TRANSLATORS: %1 is the reading time left, such as 3 h 20 min, shown bold.
+#: bookbridgegr_board_decor.lua
+msgid "End of book in %1"
+msgstr "До конца книги %1"
+
+#: bookbridgegr_board_decor.lua
+msgid "%1 stop"
+msgid_plural "%1 stops"
+msgstr[0] "%1 остановка"
+msgstr[1] "%1 остановки"
+msgstr[2] "%1 остановок"
+msgstr[3] "%1 остановки"
+
+#: bookbridgegr_board_decor.lua
+msgid "Common"
+msgstr "Обычное"
+
+#: bookbridgegr_board_decor.lua
+msgid "Rare"
+msgstr "Редкое"
+
+#: bookbridgegr_board_decor.lua
+msgid "Epic"
+msgstr "Эпическое"
+
+#: bookbridgegr_board_decor.lua
+msgid "Legendary"
+msgstr "Легендарное"
+
+#: bookbridgegr_board_decor.lua
+msgid "Badges show up here with a newer bookbridgeGR server."
+msgstr "Значки появятся здесь с более новым сервером bookbridgeGR."
+
+#: bookbridgegr_board_decor.lua
+msgid "Needs a newer server."
+msgstr "Нужен более новый сервер."
+
+#: bookbridgegr_board_decor.lua bookbridgegr_board_edit.lua
+msgid "Next badge"
+msgstr "Следующий значок"
+
+#: bookbridgegr_board_decor.lua
+msgid "Achievements are off."
+msgstr "Достижения отключены."
+
+#: bookbridgegr_board_decor.lua
+msgid "Achievements are turned off in your bookbridgeGR settings."
+msgstr "Достижения отключены в настройках bookbridgeGR."
+
+#: bookbridgegr_board_decor.lua
+msgid "No badges yet."
+msgstr "Значков пока нет."
+
+#: bookbridgegr_board_decor.lua
+msgid "Read a little and your first badge shows up here."
+msgstr "Почитайте немного, и здесь появится ваш первый значок."
+
+#: bookbridgegr_board_decor.lua
+msgid "New badge"
+msgstr "Новый значок"
+
+#: bookbridgegr_board_decor.lua bookbridgegr_board_widgets.lua
+#: bookbridgegr_catalog_board.lua bookbridgegr_catalog_detail.lua
+#: bookbridgegr_detail_view.lua bookbridgegr_download_sheet.lua
+#: bookbridgegr_list_data.lua bookbridgegr_list_view.lua bookbridgegr_text_pages.lua
+msgid "%1 of %2"
+msgstr "%1 из %2"
+
+#: bookbridgegr_board_decor.lua
+msgid "Books you download and never open collect dust here."
+msgstr "Здесь собираются скачанные, но не открытые книги."
+
+#: bookbridgegr_board_decor.lua bookbridgegr_board_edit.lua
+msgid "Gathering dust"
+msgstr "Покрываются пылью"
+
+#: bookbridgegr_board_decor.lua
+msgid "Unopened books collect dust here."
+msgstr "Здесь собираются неоткрытые книги."
+
+#: bookbridgegr_board_decor.lua
+msgid "Never opened in %1 month"
+msgid_plural "Never opened in %1 months"
+msgstr[0] "Не открывалась %1 месяц"
+msgstr[1] "Не открывалась %1 месяца"
+msgstr[2] "Не открывалась %1 месяцев"
+msgstr[3] "Не открывалась %1 месяца"
+
+#: bookbridgegr_board_decor.lua
+msgid "Never opened in %1 day"
+msgid_plural "Never opened in %1 days"
+msgstr[0] "Не открывалась %1 день"
+msgstr[1] "Не открывалась %1 дня"
+msgstr[2] "Не открывалась %1 дней"
+msgstr[3] "Не открывалась %1 дня"
+
+#: bookbridgegr_board_decor.lua
+msgid "%1 month unopened"
+msgid_plural "%1 months unopened"
+msgstr[0] "Не открывалась %1 месяц"
+msgstr[1] "Не открывалась %1 месяца"
+msgstr[2] "Не открывалась %1 месяцев"
+msgstr[3] "Не открывалась %1 месяца"
+
+#: bookbridgegr_board_decor.lua
+msgid "%1 day unopened"
+msgid_plural "%1 days unopened"
+msgstr[0] "Не открывалась %1 день"
+msgstr[1] "Не открывалась %1 дня"
+msgstr[2] "Не открывалась %1 дней"
+msgstr[3] "Не открывалась %1 дня"
+
+#: bookbridgegr_board_decor.lua
+msgid "Open"
+msgstr "Открыть"
+
+#: bookbridgegr_board_decor.lua bookbridgegr_catalog.lua bookbridgegr_list_data.lua
+msgid "%1 book"
+msgid_plural "%1 books"
+msgstr[0] "%1 книга"
+msgstr[1] "%1 книги"
+msgstr[2] "%1 книг"
+msgstr[3] "%1 книги"
+
+#: bookbridgegr_board_decor.lua
+msgid "%1 more never opened, %2 MB in all"
+msgid_plural "%1 more never opened, %2 MB in all"
+msgstr[0] "Ещё %1 неоткрытая книга, всего %2 МБ"
+msgstr[1] "Ещё %1 неоткрытые книги, всего %2 МБ"
+msgstr[2] "Ещё %1 неоткрытых книг, всего %2 МБ"
+msgstr[3] "Ещё %1 неоткрытые книги, всего %2 МБ"
+
+#: bookbridgegr_board_edit.lua bookbridgegr_board_widgets.lua
+msgid "Finish forecast"
+msgstr "Прогноз завершения"
+
+#: bookbridgegr_board_edit.lua
+msgid "When your book ends at your pace"
+msgstr "Когда книга закончится при вашем темпе"
+
+#: bookbridgegr_board_edit.lua
+msgid "One square a day for a whole year"
+msgstr "Один квадрат на каждый день года"
+
+#: bookbridgegr_board_edit.lua bookbridgegr_board_widgets.lua
+msgid "Year in reading"
+msgstr "Год чтения"
+
+#: bookbridgegr_board_edit.lua
+msgid "Ahead or behind on your yearly goal"
+msgstr "Опережение или отставание от годовой цели"
+
+#: bookbridgegr_board_edit.lua
+msgid "Goal pace"
+msgstr "Темп достижения цели"
+
+#: bookbridgegr_board_edit.lua
+msgid "Brightness and warmth steppers"
+msgstr "Регуляторы яркости и теплоты"
+
+#: bookbridgegr_board_edit.lua bookbridgegr_board_widgets.lua
+msgid "Light"
+msgstr "Подсветка"
+
+#: bookbridgegr_board_edit.lua
+msgid "A word you looked up, in context"
+msgstr "Найденное вами слово в контексте"
+
+#: bookbridgegr_board_edit.lua bookbridgegr_board_widgets.lua
+msgid "Word of the day"
+msgstr "Слово дня"
+
+#: bookbridgegr_board_edit.lua bookbridgegr_board_widgets.lua
+msgid "A year ago"
+msgstr "Год назад"
+
+#: bookbridgegr_board_edit.lua
+msgid "What you were reading last year"
+msgstr "Что вы читали в прошлом году"
+
+#: bookbridgegr_board_edit.lua
+msgid "Quick settings"
+msgstr "Быстрые настройки"
+
+#: bookbridgegr_board_edit.lua
+msgid "Wi-Fi, light, night mode, rotate, sync"
+msgstr "Wi-Fi, подсветка, ночной режим, поворот, синхронизация"
+
+#: bookbridgegr_board_edit.lua bookbridgegr_board_widgets.lua
+msgid "Reading records"
+msgstr "Статистика чтения"
+
+#: bookbridgegr_board_edit.lua
+msgid "Your longest and average sessions"
+msgstr "Самые длинные и средние сессии"
+
+#: bookbridgegr_board_edit.lua bookbridgegr_board_widgets.lua
+msgid "When you read"
+msgstr "Когда вы читаете"
+
+#: bookbridgegr_board_edit.lua
+msgid "Your reading by hour of the day"
+msgstr "Ваше чтение по часам дня"
+
+#: bookbridgegr_board_edit.lua
+msgid "Covers of the books you finished"
+msgstr "Обложки законченных книг"
+
+#: bookbridgegr_board_edit.lua bookbridgegr_board_widgets.lua
+msgid "Finished this year"
+msgstr "Прочитано в этом году"
+
+#: bookbridgegr_board_edit.lua
+msgid "Books you put down a while ago"
+msgstr "Книги, которые вы давно отложили"
+
+#: bookbridgegr_board_edit.lua bookbridgegr_board_widgets.lua
+msgid "Pick back up"
+msgstr "Вернуться к чтению"
+
+#: bookbridgegr_board_edit.lua
+msgid "Books waiting for their turn"
+msgstr "Книги, ожидающие своей очереди"
+
+#: bookbridgegr_board_edit.lua bookbridgegr_board_widgets.lua
+msgid "Want to read"
+msgstr "Хочу прочитать"
+
+#: bookbridgegr_board_edit.lua bookbridgegr_board_widgets.lua
+#: bookbridgegr_catalog_board.lua bookbridgegr_detail_data.lua
+msgid "Continue reading"
+msgstr "Читаю сейчас"
+
+#: bookbridgegr_board_edit.lua
+msgid "Your current book with Resume"
+msgstr "Текущая книга с кнопкой «Продолжить»"
+
+#: bookbridgegr_board_edit.lua bookbridgegr_board_widgets.lua
+msgid "Also reading"
+msgstr "Также читаю"
+
+#: bookbridgegr_board_edit.lua
+msgid "The rest of your pile"
+msgstr "Остальные книги из вашей стопки"
+
+#: bookbridgegr_board_edit.lua bookbridgegr_board_widgets.lua
+#: bookbridgegr_highlight_sheet.lua
+msgid "Highlight of the day"
+msgstr "Цитата дня"
+
+#: bookbridgegr_board_edit.lua
+msgid "One of your highlights, daily"
+msgstr "Одно из ваших выделений каждый день"
+
+#: bookbridgegr_board_edit.lua
+msgid "Days in a row, and your best"
+msgstr "Дней подряд и ваш рекорд"
+
+#: bookbridgegr_board_edit.lua bookbridgegr_board_widgets.lua
+msgid "Streak"
+msgstr "Серия дней"
+
+#: bookbridgegr_board_edit.lua
+msgid "Minutes read each day"
+msgstr "Минут чтения каждый день"
+
+#: bookbridgegr_board_edit.lua bookbridgegr_board_widgets.lua
+msgid "This week"
+msgstr "Эта неделя"
+
+#: bookbridgegr_board_edit.lua
+msgid "Minutes read today"
+msgstr "Минут чтения сегодня"
+
+#: bookbridgegr_board_edit.lua
+msgid "Reading calendar"
+msgstr "Календарь чтения"
+
+#: bookbridgegr_board_edit.lua
+msgid "This month, one square a day"
+msgstr "Этот месяц, один квадрат на каждый день"
+
+#: bookbridgegr_board_edit.lua
+msgid "The next book in each series you read"
+msgstr "Следующая книга в каждой читаемой серии"
+
+#: bookbridgegr_board_edit.lua bookbridgegr_board_widgets.lua
+msgid "Up next in series"
+msgstr "Следующие в сериях"
+
+#: bookbridgegr_board_edit.lua
+msgid "A shuffle of your library"
+msgstr "Случайная выборка из вашей библиотеки"
+
+#: bookbridgegr_board_edit.lua bookbridgegr_board_widgets.lua
+msgid "Discover"
+msgstr "Обзор"
+
+#: bookbridgegr_board_edit.lua bookbridgegr_board_widgets.lua bookbridgegr_catalog.lua
+#: bookbridgegr_catalog_lists.lua bookbridgegr_catalog_util.lua
+msgid "Recently added"
+msgstr "Новинки"
+
+#: bookbridgegr_board_edit.lua
+msgid "The newest books in your library"
+msgstr "Самые новые книги в вашей библиотеке"
+
+#: bookbridgegr_board_edit.lua
+msgid "One library, collection, SmartScope, author or series"
+msgstr "Библиотека, коллекция, SmartScope, автор или серия"
+
+#: bookbridgegr_board_edit.lua
+msgid "Shelf from your library"
+msgstr "Полка из вашей библиотеки"
+
+#: bookbridgegr_board_edit.lua
+msgid "All your books"
+msgstr "Все ваши книги"
+
+#: bookbridgegr_board_edit.lua bookbridgegr_board_store.lua
+#: bookbridgegr_board_widgets.lua bookbridgegr_catalog_board.lua
+#: bookbridgegr_catalog_detail.lua bookbridgegr_catalog_lists.lua
+#: bookbridgegr_detail_data.lua bookbridgegr_main_menu.lua bookbridgegr_menu_sheet.lua
+#: bookbridgegr_settings_page.lua
+msgid "Library"
+msgstr "Библиотека"
+
+#: bookbridgegr_board_edit.lua
+msgid "Every series"
+msgstr "Все серии"
+
+#: bookbridgegr_board_edit.lua bookbridgegr_board_widgets.lua bookbridgegr_catalog.lua
+#: bookbridgegr_catalog_lists.lua bookbridgegr_list_pages.lua
+#: bookbridgegr_menu_sheet.lua
+msgid "Series"
+msgstr "Серии"
+
+#: bookbridgegr_board_edit.lua bookbridgegr_board_widgets.lua bookbridgegr_catalog.lua
+#: bookbridgegr_catalog_lists.lua bookbridgegr_list_pages.lua
+#: bookbridgegr_menu_sheet.lua
+msgid "Authors"
+msgstr "Авторы"
+
+#: bookbridgegr_board_edit.lua
+msgid "Every author"
+msgstr "Все авторы"
+
+#: bookbridgegr_board_edit.lua bookbridgegr_board_widgets.lua bookbridgegr_catalog.lua
+#: bookbridgegr_catalog_detail.lua bookbridgegr_detail_data.lua
+#: bookbridgegr_list_pages.lua bookbridgegr_menu_sheet.lua
+msgid "Collections"
+msgstr "Коллекции"
+
+#: bookbridgegr_board_edit.lua
+msgid "Your collections"
+msgstr "Ваши коллекции"
+
+#: bookbridgegr_board_edit.lua bookbridgegr_board_widgets.lua bookbridgegr_catalog.lua
+#: bookbridgegr_list_pages.lua bookbridgegr_menu_sheet.lua
+msgid "SmartScopes"
+msgstr "SmartScopes"
+
+#: bookbridgegr_board_edit.lua
+msgid "Your saved SmartScopes"
+msgstr "Ваши сохранённые SmartScopes"
+
+#: bookbridgegr_board_edit.lua
+msgid "Books on this device, and space left"
+msgstr "Книги на этом устройстве и свободное место"
+
+#: bookbridgegr_board_edit.lua bookbridgegr_board_widgets.lua bookbridgegr_catalog.lua
+#: bookbridgegr_catalog_lists.lua bookbridgegr_detail_view.lua
+#: bookbridgegr_menu_sheet.lua
+msgid "On device"
+msgstr "На устройстве"
+
+#: bookbridgegr_board_edit.lua bookbridgegr_board_widgets.lua
+#: bookbridgegr_catalog_lists.lua
+msgid "Search"
+msgstr "Поиск"
+
+#: bookbridgegr_board_edit.lua
+msgid "Search your library"
+msgstr "Поиск в библиотеке"
+
+#: bookbridgegr_board_edit.lua
+msgid "Clock"
+msgstr "Часы"
+
+#: bookbridgegr_board_edit.lua
+msgid "Time and date, each minute"
+msgstr "Время и дата с точностью до минуты"
+
+#: bookbridgegr_board_edit.lua
+msgid "Last sync, with Sync now"
+msgstr "Последняя синхронизация и кнопка «Синхронизировать сейчас»"
+
+#: bookbridgegr_board_edit.lua bookbridgegr_menu_sheet.lua
+#: bookbridgegr_settings_page.lua bookbridgegr_status_page.lua
+msgid "Sync status"
+msgstr "Состояние синхронизации"
+
+#: bookbridgegr_board_edit.lua
+msgid "A cat that keeps you company"
+msgstr "Кот, который составляет вам компанию"
+
+#: bookbridgegr_board_edit.lua
+msgid "Reading buddy"
+msgstr "Спутник чтения"
+
+#: bookbridgegr_board_edit.lua
+msgid "A floppy-eared friend for every chapter"
+msgstr "Друг с висячими ушами для каждой главы"
+
+#: bookbridgegr_board_edit.lua
+msgid "Reading dog"
+msgstr "Собака-читатель"
+
+#: bookbridgegr_board_edit.lua
+msgid "A quiet companion with a curious nose"
+msgstr "Тихий спутник с любопытным носом"
+
+#: bookbridgegr_board_edit.lua
+msgid "Reading rabbit"
+msgstr "Кролик-читатель"
+
+#: bookbridgegr_board_edit.lua
+msgid "A feathered friend for one more page"
+msgstr "Пернатый друг ещё для одной страницы"
+
+#: bookbridgegr_board_edit.lua
+msgid "Reading owl"
+msgstr "Сова-читатель"
+
+#: bookbridgegr_board_edit.lua
+msgid "A little bookworm in a feathered coat"
+msgstr "Маленький книжный червь в пернатом наряде"
+
+#: bookbridgegr_board_edit.lua
+msgid "Reading penguin"
+msgstr "Пингвин-читатель"
+
+#: bookbridgegr_board_edit.lua
+msgid "Reading robot"
+msgstr "Робот-читатель"
+
+#: bookbridgegr_board_edit.lua
+msgid "Recharges with a good book"
+msgstr "Заряжается хорошей книгой"
+
+#: bookbridgegr_board_edit.lua
+msgid "A tiny night owl with a cape and fangs"
+msgstr "Маленькая ночная сова с плащом и клыками"
+
+#: bookbridgegr_board_edit.lua
+msgid "Reading vampire"
+msgstr "Вампир-читатель"
+
+#: bookbridgegr_board_edit.lua
+msgid "A little dragon guarding a hoard of stories"
+msgstr "Маленький дракон, охраняющий сокровища историй"
+
+#: bookbridgegr_board_edit.lua
+msgid "Reading dragon"
+msgstr "Дракон-читатель"
+
+#: bookbridgegr_board_edit.lua
+msgid "A friendly spirit between the pages"
+msgstr "Добрый дух между страницами"
+
+#: bookbridgegr_board_edit.lua
+msgid "Reading ghost"
+msgstr "Призрак-читатель"
+
+#: bookbridgegr_board_edit.lua
+msgid "A book that reads you back"
+msgstr "Книга, которая читает вас"
+
+#: bookbridgegr_board_edit.lua
+msgid "Reading mimic"
+msgstr "Мимик-читатель"
+
+#: bookbridgegr_board_edit.lua
+msgid "Reading mummy"
+msgstr "Мумия-читатель"
+
+#: bookbridgegr_board_edit.lua
+msgid "Three thousand years of catching up"
+msgstr "Три тысячи лет наверстывания"
+
+#: bookbridgegr_board_edit.lua
+msgid "Never without her spellbook"
+msgstr "Всегда со своей книгой заклинаний"
+
+#: bookbridgegr_board_edit.lua
+msgid "Reading witch"
+msgstr "Ведьма-читатель"
+
+#: bookbridgegr_board_edit.lua
+msgid "Reading skeleton"
+msgstr "Скелет-читатель"
+
+#: bookbridgegr_board_edit.lua
+msgid "Reads to the bone"
+msgstr "Читает до костей"
+
+#: bookbridgegr_board_edit.lua
+msgid "Burns the midnight oil"
+msgstr "Читает допоздна"
+
+#: bookbridgegr_board_edit.lua
+msgid "Reading candle"
+msgstr "Свеча чтения"
+
+#: bookbridgegr_board_edit.lua
+msgid "Came a long way for a good book"
+msgstr "Прошёл долгий путь ради хорошей книги"
+
+#: bookbridgegr_board_edit.lua
+msgid "Reading alien"
+msgstr "Инопланетянин-читатель"
+
+#: bookbridgegr_board_edit.lua
+msgid "Chapter line"
+msgstr "Линия глав"
+
+#: bookbridgegr_board_edit.lua
+msgid "Your book as a line, chapters as stops"
+msgstr "Ваша книга как линия, главы как остановки"
+
+#: bookbridgegr_board_edit.lua
+msgid "The badge you are closest to earning"
+msgstr "Значок, до получения которого осталось меньше всего"
+
+#: bookbridgegr_board_edit.lua
+msgid "Books you downloaded and never opened"
+msgstr "Скачанные, но не открытые книги"
+
+#: bookbridgegr_board_edit.lua
+msgid "A ring for every month you read"
+msgstr "Кольцо за каждый месяц чтения"
+
+#: bookbridgegr_board_edit.lua
+msgid "Every page, on a counter"
+msgstr "Каждая страница на счётчике"
+
+#: bookbridgegr_board_edit.lua
+msgid "One letter from your fonts"
+msgstr "Одна буква из ваших шрифтов"
+
+#: bookbridgegr_board_edit.lua
+msgid "A clock face, each minute"
+msgstr "Циферблат с каждой минутой"
+
+#: bookbridgegr_board_edit.lua
+msgid "Analog clock"
+msgstr "Аналоговые часы"
+
+#: bookbridgegr_board_edit.lua
+msgid "Moon phase"
+msgstr "Фаза луны"
+
+#: bookbridgegr_board_edit.lua
+msgid "Tonight's moon"
+msgstr "Луна сегодня ночью"
+
+#: bookbridgegr_board_edit.lua
+msgctxt "Widget category"
+msgid "New"
+msgstr "Новые"
+
+#: bookbridgegr_board_edit.lua
+msgctxt "Widget category"
+msgid "Reading"
+msgstr "Чтение"
+
+#: bookbridgegr_board_edit.lua bookbridgegr_catalog_board.lua
+#: bookbridgegr_settings_page.lua
+msgid "Stats"
+msgstr "Статистика"
+
+#: bookbridgegr_board_edit.lua bookbridgegr_catalog_lists.lua bookbridgegr_main_menu.lua
+msgid "Device"
+msgstr "Устройство"
+
+#: bookbridgegr_board_edit.lua bookbridgegr_board_store.lua
+msgid "Decor"
+msgstr "Оформление"
+
+#: bookbridgegr_board_edit.lua
+msgid "There is not enough room on this page for that size."
+msgstr "На этой странице недостаточно места для такого размера."
+
+#: bookbridgegr_board_edit.lua
+msgid "%1 is full. Remove a widget there first."
+msgstr "%1 заполнена. Сначала удалите с неё виджет."
+
+#: bookbridgegr_board_edit.lua
+msgid "Moved to %1."
+msgstr "Перемещено в %1."
+
+#: bookbridgegr_board_edit.lua
+msgid "This page is full. Remove a widget first, or add it on another page."
+msgstr "Эта страница заполнена. Сначала удалите виджет или добавьте его на другую страницу."
+
+#: bookbridgegr_board_edit.lua
+msgid "Show a shelf of"
+msgstr "Показывать полку из"
+
+#: bookbridgegr_board_edit.lua
+msgid "Pick where its books come from"
+msgstr "Выберите источник книг"
+
+#: bookbridgegr_board_edit.lua
+msgid "A library, collection or SmartScope"
+msgstr "Библиотека, коллекция или SmartScope"
+
+#: bookbridgegr_board_edit.lua
+msgid "An author"
+msgstr "Автор"
+
+#: bookbridgegr_board_edit.lua
+msgid "A series"
+msgstr "Серия"
+
+#: bookbridgegr_board_edit.lua bookbridgegr_catalog_board.lua
+#: bookbridgegr_catalog_detail.lua bookbridgegr_detail_data.lua
+msgid "Pages"
+msgstr "Страницы"
+
+#: bookbridgegr_board_edit.lua
+msgid "Back to how it started"
+msgstr "Вернуть исходный вид"
+
+#: bookbridgegr_board_edit.lua
+msgid "Reset this page"
+msgstr "Сбросить эту страницу"
+
+#: bookbridgegr_board_edit.lua
+msgid "Every page back to how it started"
+msgstr "Вернуть все страницы к исходному виду"
+
+#: bookbridgegr_board_edit.lua
+msgid "Reset all pages"
+msgstr "Сбросить все страницы"
+
+#: bookbridgegr_board_edit.lua
+msgid "Reset all pages?"
+msgstr "Сбросить все страницы?"
+
+#: bookbridgegr_board_edit.lua
+msgid "Every page goes back to its starting layout."
+msgstr "Все страницы вернутся к исходной раскладке."
+
+#: bookbridgegr_board_edit.lua bookbridgegr_settings_page.lua
+msgid "Reset"
+msgstr "Сбросить"
+
+#: bookbridgegr_board_store.lua bookbridgegr_catalog_detail.lua
+#: bookbridgegr_menu_sheet.lua bookbridgegr_settings_page.lua
+msgid "Home"
+msgstr "Главная"
+
+#: bookbridgegr_board_store.lua
+msgid "Insights"
+msgstr "Аналитика"
+
+#: bookbridgegr_board_widgets.lua
+msgid "Pick a book to start"
+msgstr "Выберите книгу, чтобы начать"
+
+#: bookbridgegr_board_widgets.lua
+msgid "Start here"
+msgstr "Начните здесь"
+
+#: bookbridgegr_board_widgets.lua
+msgid "Three picks from your library"
+msgstr "Три книги из вашей библиотеки"
+
+#: bookbridgegr_board_widgets.lua
+msgid "Picks from your library"
+msgstr "Выбор из вашей библиотеки"
+
+#: bookbridgegr_board_widgets.lua bookbridgegr_detail_data.lua
+#: bookbridgegr_download_sheet.lua
+msgid "Start reading"
+msgstr "Начать чтение"
+
+#: bookbridgegr_board_widgets.lua
+msgid "Shuffle"
+msgstr "Перемешать"
+
+#: bookbridgegr_board_widgets.lua
+msgid "Pick a book from your library to begin"
+msgstr "Выберите книгу из библиотеки, чтобы начать"
+
+#: bookbridgegr_board_widgets.lua
+msgid "Continue reading · %1 of %2"
+msgstr "Читаю сейчас · %1 из %2"
+
+#: bookbridgegr_board_widgets.lua bookbridgegr_detail_data.lua
+#: bookbridgegr_list_data.lua bookbridgegr_list_pages.lua
+msgid "%1 left"
+msgstr "Осталось: %1"
+
+#: bookbridgegr_board_widgets.lua bookbridgegr_book_peek.lua
+#: bookbridgegr_catalog_detail.lua bookbridgegr_catalog_lists.lua
+#: bookbridgegr_detail_data.lua bookbridgegr_download_sheet.lua
+msgid "Download"
+msgstr "Скачать"
+
+#: bookbridgegr_board_widgets.lua
+msgid "Resume"
+msgstr "Продолжить"
+
+#: bookbridgegr_board_widgets.lua
+msgid "Resume reading"
+msgstr "Продолжить чтение"
+
+#: bookbridgegr_board_widgets.lua
+msgid "%1 / %2"
+msgstr "%1 / %2"
+
+#. TRANSLATORS: a reading streak; %1 is the number of days, shown large.
+#: bookbridgegr_board_widgets.lua
+msgid "%1 day"
+msgid_plural "%1 days"
+msgstr[0] "%1 день"
+msgstr[1] "%1 дня"
+msgstr[2] "%1 дней"
+msgstr[3] "%1 дня"
+
+#: bookbridgegr_board_widgets.lua
+msgid "Read today"
+msgstr "Читайте сегодня"
+
+#: bookbridgegr_board_widgets.lua
+msgid "best %1"
+msgstr "лучший результат: %1"
+
+#: bookbridgegr_board_widgets.lua
+msgid "Nothing yet"
+msgstr "Пока ничего"
+
+#: bookbridgegr_board_widgets.lua
+msgid "Not yet"
+msgstr "Пока нет"
+
+#: bookbridgegr_board_widgets.lua
+msgid "avg %1 min"
+msgstr "в среднем %1 мин"
+
+#: bookbridgegr_board_widgets.lua
+msgid "%1 goal"
+msgstr "Цель: %1"
+
+#: bookbridgegr_board_widgets.lua
+msgid "Set a goal in bookbridgeGR."
+msgstr "Задайте цель в bookbridgeGR."
+
+#: bookbridgegr_board_widgets.lua
+msgid "Set a reading goal in bookbridgeGR to track your pace."
+msgstr "Задайте цель чтения в bookbridgeGR, чтобы отслеживать темп."
+
+#: bookbridgegr_board_widgets.lua
+msgid "First book starts it"
+msgstr "Всё начинается с первой книги"
+
+#: bookbridgegr_board_widgets.lua bookbridgegr_menu_sheet.lua
+#: bookbridgegr_settings_page.lua
+msgid "New"
+msgstr "Новое"
+
+#: bookbridgegr_board_widgets.lua
+msgid "Starting out"
+msgstr "Начало"
+
+#: bookbridgegr_board_widgets.lua
+msgid "Goal met"
+msgstr "Цель достигнута"
+
+#: bookbridgegr_board_widgets.lua
+msgid "Goal met · on pace for %1"
+msgstr "Цель достигнута · темп соответствует %1"
+
+#: bookbridgegr_board_widgets.lua
+msgid "on pace for %1"
+msgstr "темп соответствует %1"
+
+#: bookbridgegr_board_widgets.lua
+msgid "%1 ahead"
+msgstr "Опережение: %1"
+
+#: bookbridgegr_board_widgets.lua
+msgid "%1 ahead of pace"
+msgstr "Опережение темпа на %1"
+
+#: bookbridgegr_board_widgets.lua
+msgid "%1 behind"
+msgstr "Отставание: %1"
+
+#: bookbridgegr_board_widgets.lua
+msgid "%1 behind pace"
+msgstr "Отставание от темпа на %1"
+
+#: bookbridgegr_board_widgets.lua bookbridgegr_list_data.lua
+msgid "%1 of 1 book"
+msgid_plural "%1 of %2 books"
+msgstr[0] "%1 из %2 книги"
+msgstr[1] "%1 из %2 книг"
+msgstr[2] "%1 из %2 книг"
+msgstr[3] "%1 из %2 книг"
+
+#: bookbridgegr_board_widgets.lua
+msgid "Less"
+msgstr "Меньше"
+
+#: bookbridgegr_board_widgets.lua
+msgid "More"
+msgstr "Больше"
+
+#: bookbridgegr_board_widgets.lua
+msgid "Your reading days fill in here"
+msgstr "Здесь появятся дни чтения"
+
+#. TRANSLATORS: %1 is the most time read in one day, shown bold; %2 that day's date, such as Sat 17 Oct.
+#: bookbridgegr_board_widgets.lua
+msgid "Best day %1, %2"
+msgstr "Лучший день %1, %2"
+
+#. TRANSLATORS: short weekday, day of the month, then the short month as it reads inside a date.
+#: bookbridgegr_board_widgets.lua
+msgctxt "Weekday, day and month"
+msgid "%1 %2 %3"
+msgstr "%1, %2 %3"
+
+#: bookbridgegr_board_widgets.lua
+msgid "Past 1 month"
+msgid_plural "Past %1 months"
+msgstr[0] "Последний %1 месяц"
+msgstr[1] "Последние %1 месяца"
+msgstr[2] "Последние %1 месяцев"
+msgstr[3] "Последние %1 месяца"
+
+#: bookbridgegr_board_widgets.lua
+msgctxt "Time read"
+msgid "read"
+msgstr "чтения"
+
+#: bookbridgegr_board_widgets.lua
+msgid "day"
+msgid_plural "days"
+msgstr[0] "день"
+msgstr[1] "дня"
+msgstr[2] "дней"
+msgstr[3] "дня"
+
+#: bookbridgegr_board_widgets.lua
+msgid "best streak"
+msgstr "лучшая серия"
+
+#: bookbridgegr_board_widgets.lua
+msgid "a reading day"
+msgstr "день чтения"
+
+#: bookbridgegr_board_widgets.lua
+msgid "1 day"
+msgid_plural "%1 days"
+msgstr[0] "%1 день"
+msgstr[1] "%1 дня"
+msgstr[2] "%1 дней"
+msgstr[3] "%1 дня"
+
+#: bookbridgegr_board_widgets.lua
+msgid "1 day read"
+msgid_plural "%1 days read"
+msgstr[0] "Дней чтения: %1"
+msgstr[1] "Дней чтения: %1"
+msgstr[2] "Дней чтения: %1"
+msgstr[3] "Дней чтения: %1"
+
+#: bookbridgegr_board_widgets.lua bookbridgegr_catalog_lists.lua
+#: bookbridgegr_detail_view.lua
+msgid "All %1"
+msgstr "Всего: %1"
+
+#: bookbridgegr_board_widgets.lua
+msgid "Books you start show up here."
+msgstr "Здесь появятся начатые вами книги."
+
+#: bookbridgegr_board_widgets.lua
+msgid "Your highlights come back here, one a day."
+msgstr "Здесь будут появляться ваши выделения, по одному в день."
+
+#: bookbridgegr_board_widgets.lua bookbridgegr_catalog_board.lua
+#: bookbridgegr_catalog_lists.lua bookbridgegr_detail_view.lua
+msgid "In progress"
+msgstr "В процессе"
+
+#: bookbridgegr_board_widgets.lua
+msgid "Mark books Want to read and they wait here."
+msgstr "Отмечайте книги как «Хочу прочитать», и они будут ждать здесь."
+
+#: bookbridgegr_board_widgets.lua
+msgid "Books you put down a while ago show up here."
+msgstr "Здесь появятся книги, которые вы давно отложили."
+
+#: bookbridgegr_board_widgets.lua
+msgid "Books you finish this year gather here."
+msgstr "Здесь соберутся книги, законченные в этом году."
+
+#: bookbridgegr_board_widgets.lua
+msgid "Shelf"
+msgstr "Полка"
+
+#: bookbridgegr_board_widgets.lua
+msgid "Finished in %1"
+msgstr "Закончено за %1"
+
+#: bookbridgegr_board_widgets.lua bookbridgegr_list_pages.lua
+msgid "See all"
+msgstr "Показать все"
+
+#: bookbridgegr_board_widgets.lua bookbridgegr_catalog.lua
+msgid "Loading…"
+msgstr "Загрузка…"
+
+#: bookbridgegr_board_widgets.lua
+msgid "Connect to Wi-Fi to fill this shelf."
+msgstr "Подключитесь к Wi-Fi, чтобы заполнить эту полку."
+
+#: bookbridgegr_board_widgets.lua bookbridgegr_catalog.lua
+msgid "Nothing here yet."
+msgstr "Здесь пока ничего нет."
+
+#: bookbridgegr_board_widgets.lua
+msgid "book"
+msgid_plural "books"
+msgstr[0] "книга"
+msgstr[1] "книги"
+msgstr[2] "книг"
+msgstr[3] "книги"
+
+#: bookbridgegr_board_widgets.lua
+msgid "series"
+msgid_plural "series"
+msgstr[0] "серия"
+msgstr[1] "серии"
+msgstr[2] "серий"
+msgstr[3] "серии"
+
+#: bookbridgegr_board_widgets.lua
+msgid "author"
+msgid_plural "authors"
+msgstr[0] "автор"
+msgstr[1] "автора"
+msgstr[2] "авторов"
+msgstr[3] "автора"
+
+#: bookbridgegr_board_widgets.lua
+msgid "collection"
+msgid_plural "collections"
+msgstr[0] "коллекция"
+msgstr[1] "коллекции"
+msgstr[2] "коллекций"
+msgstr[3] "коллекции"
+
+#: bookbridgegr_board_widgets.lua
+msgid "scope"
+msgid_plural "scopes"
+msgstr[0] "область"
+msgstr[1] "области"
+msgstr[2] "областей"
+msgstr[3] "области"
+
+#: bookbridgegr_board_widgets.lua
+msgid "book here"
+msgid_plural "books here"
+msgstr[0] "книга здесь"
+msgstr[1] "книги здесь"
+msgstr[2] "книг здесь"
+msgstr[3] "книги здесь"
+
+#: bookbridgegr_board_widgets.lua
+msgid "%1 GB free"
+msgstr "Свободно: %1 ГБ"
+
+#: bookbridgegr_board_widgets.lua bookbridgegr_bulk_sheet.lua bookbridgegr_catalog.lua
+#: bookbridgegr_catalog_bulk_download.lua bookbridgegr_catalog_lists.lua
+#: bookbridgegr_list_pages.lua
+msgid "Books"
+msgstr "Книги"
+
+#: bookbridgegr_board_widgets.lua
+msgid "Title, author"
+msgstr "Название, автор"
+
+#: bookbridgegr_board_widgets.lua
+msgid "not yet"
+msgstr "пока нет"
+
+#: bookbridgegr_board_widgets.lua bookbridgegr_catalog_board.lua
+#: bookbridgegr_detail_data.lua bookbridgegr_detail_view.lua bookbridgegr_list_view.lua
+#: bookbridgegr_menu_sheet.lua bookbridgegr_status_page.lua
+msgid "Offline"
+msgstr "Офлайн"
+
+#: bookbridgegr_board_widgets.lua bookbridgegr_main_menu.lua
+#: bookbridgegr_settings_page.lua
+msgid "Sync"
+msgstr "Синхронизация"
+
+#: bookbridgegr_board_widgets.lua bookbridgegr_menu_sheet.lua
+#: bookbridgegr_status_page.lua
+msgid "Synced"
+msgstr "Актуально"
+
+#: bookbridgegr_board_widgets.lua bookbridgegr_catalog_board.lua
+msgid "saved %1"
+msgstr "сохранено: %1"
+
+#: bookbridgegr_board_widgets.lua bookbridgegr_menu_sheet.lua
+msgid "Connect"
+msgstr "Подключиться"
+
+#: bookbridgegr_board_widgets.lua bookbridgegr_book_sheet.lua
+#: bookbridgegr_status_page.lua
+msgid "Sync now"
+msgstr "Синхронизировать"
+
+#: bookbridgegr_board_widgets.lua
+msgid "Mornings"
+msgstr "Утро"
+
+#: bookbridgegr_board_widgets.lua
+msgid "Afternoons"
+msgstr "День"
+
+#: bookbridgegr_board_widgets.lua
+msgid "Evenings"
+msgstr "Вечер"
+
+#: bookbridgegr_board_widgets.lua
+msgid "Late nights"
+msgstr "Поздняя ночь"
+
+#: bookbridgegr_board_widgets.lua
+msgid "Read on this device and your hours show up here."
+msgstr "Читайте на этом устройстве, и часы чтения появятся здесь."
+
+#: bookbridgegr_board_widgets.lua
+msgid "Most at %1"
+msgstr "Чаще всего в %1"
+
+#: bookbridgegr_board_widgets.lua
+msgid "Your records appear as you read on this device."
+msgstr "Статистика будет заполняться по мере чтения на этом устройстве."
+
+#: bookbridgegr_board_widgets.lua
+msgid "longest session"
+msgstr "макс. сессия"
+
+#: bookbridgegr_board_widgets.lua
+msgid "pages an hour"
+msgstr "страниц в час"
+
+#: bookbridgegr_board_widgets.lua
+msgid "average session"
+msgstr "средняя сессия"
+
+#: bookbridgegr_board_widgets.lua
+msgid "sessions"
+msgstr "сессий"
+
+#: bookbridgegr_board_widgets.lua
+msgid "Night"
+msgstr "Ночной режим"
+
+#: bookbridgegr_board_widgets.lua
+msgid "Rotate"
+msgstr "Повернуть"
+
+#: bookbridgegr_board_widgets.lua
+msgctxt "Action"
+msgid "Sync"
+msgstr "Синхронизация"
+
+#: bookbridgegr_board_widgets.lua
+msgid "Wi-Fi"
+msgstr "Wi-Fi"
+
+#: bookbridgegr_board_widgets.lua
+msgid "This device has no frontlight."
+msgstr "На этом устройстве нет подсветки."
+
+#: bookbridgegr_board_widgets.lua
+msgid "Brightness"
+msgstr "Яркость"
+
+#: bookbridgegr_board_widgets.lua
+msgid "Brightness · Warmth"
+msgstr "Яркость · Теплота"
+
+#: bookbridgegr_board_widgets.lua
+msgid "Finish"
+msgstr "Завершение"
+
+#: bookbridgegr_board_widgets.lua
+msgid "Read a little"
+msgstr "Почитайте немного"
+
+#: bookbridgegr_board_widgets.lua
+msgid "Read a little on this device and a finish date shows up here."
+msgstr "Почитайте немного на этом устройстве, и здесь появится дата завершения."
+
+#: bookbridgegr_board_widgets.lua
+msgid "%1 left at ~%2 min a day"
+msgstr "Осталось %1 при темпе около %2 мин в день"
+
+#: bookbridgegr_board_widgets.lua
+msgid "Look up a word while reading and one comes back here each day."
+msgstr "Ищите слова во время чтения, и новое слово будет появляться здесь каждый день."
+
+#: bookbridgegr_board_widgets.lua
+msgid "Look up a word while reading."
+msgstr "Ищите слова во время чтения."
+
+#: bookbridgegr_board_widgets.lua
+msgid "Check back next year."
+msgstr "Загляните сюда в следующем году."
+
+#: bookbridgegr_board_widgets.lua
+msgid "Next year, this shows what you were reading today."
+msgstr "В следующем году здесь будет показано, что вы читали сегодня."
+
+#: bookbridgegr_board_widgets.lua
+msgid "Stopped at %1%"
+msgstr "Остановились на %1%"
+
+#: bookbridgegr_board_widgets.lua
+msgid "%1% read"
+msgstr "Прочитано: %1%"
+
+#: bookbridgegr_board_widgets.lua
+msgid "Pick it up"
+msgstr "Читать"
+
+#: bookbridgegr_board_widgets.lua
+msgid "%1 over %2 day, then you stopped at %3%."
+msgid_plural "%1 over %2 days, then you stopped at %3%."
+msgstr[0] "%1 за %2 день, остановились на %3%."
+msgstr[1] "%1 за %2 дня, остановились на %3%."
+msgstr[2] "%1 за %2 дней, остановились на %3%."
+msgstr[3] "%1 за %2 дня, остановились на %3%."
+
+#: bookbridgegr_board_widgets.lua
+msgid "Stopped at %1%."
+msgstr "Остановились на %1%."
+
+#: bookbridgegr_board_widgets.lua
+msgid "Could not draw this widget."
+msgstr "Не удалось отобразить этот виджет."
+
+#: bookbridgegr_book_peek.lua bookbridgegr_bulk_sheet.lua bookbridgegr_catalog.lua
+#: bookbridgegr_catalog_bulk_download.lua bookbridgegr_catalog_util.lua
+#: bookbridgegr_catalog_widgets.lua bookbridgegr_detail_data.lua
+msgid "Untitled"
+msgstr "Без названия"
+
+#: bookbridgegr_book_peek.lua bookbridgegr_download_sheet.lua
+msgid "%1, to %2"
+msgstr "%1, в %2"
+
+#: bookbridgegr_book_peek.lua
+msgid "%1 · %2%"
+msgstr "%1 · %2%"
+
+#: bookbridgegr_book_peek.lua bookbridgegr_catalog_lists.lua
+msgid "Not on this device"
+msgstr "Не на этом устройстве"
+
+#: bookbridgegr_book_peek.lua bookbridgegr_catalog_lists.lua
+#: bookbridgegr_detail_data.lua bookbridgegr_update_sheet.lua
+msgid "On this device"
+msgstr "На этом устройстве"
+
+#: bookbridgegr_book_peek.lua bookbridgegr_detail_data.lua
+msgctxt "Action"
+msgid "Read"
+msgstr "Читать"
+
+#: bookbridgegr_book_peek.lua bookbridgegr_detail_view.lua
+msgid "Details"
+msgstr "Сведения"
+
+#: bookbridgegr_book_peek.lua bookbridgegr_catalog_detail.lua
+#: bookbridgegr_detail_view.lua bookbridgegr_text_pages.lua
+msgid "About this book"
+msgstr "Об этой книге"
+
+#: bookbridgegr_book_peek.lua bookbridgegr_text_pages.lua
+msgid "Genres & tags"
+msgstr "Жанры и теги"
+
+#: bookbridgegr_book_peek.lua
+msgid "Remove from this device"
+msgstr "Удалить с этого устройства"
+
+#: bookbridgegr_book_peek.lua
+msgid "Stays in your library"
+msgstr "Остаётся в вашей библиотеке"
+
+#: bookbridgegr_book_peek.lua bookbridgegr_catalog_detail.lua
+msgid "Download options"
+msgstr "Параметры загрузки"
+
+#: bookbridgegr_book_peek.lua
+msgid "Edition, folder and file name"
+msgstr "Издание, папка и имя файла"
+
+#: bookbridgegr_book_peek.lua
+msgid "Pick books to download or mark read together"
+msgstr "Выберите книги для совместной загрузки или отметки прочитанными"
+
+#: bookbridgegr_book_peek.lua
+msgid "Select"
+msgstr "Выбрать"
+
+#: bookbridgegr_book_peek.lua
+msgid "Unselect"
+msgstr "Снять выбор"
+
+#: bookbridgegr_book_peek.lua bookbridgegr_catalog_board.lua
+#: bookbridgegr_catalog_detail.lua
+msgid "Open the file browser to remove this book."
+msgstr "Откройте файловый браузер, чтобы удалить эту книгу."
+
+#: bookbridgegr_book_sheet.lua
+msgid "%1, page %2 of %3"
+msgstr "%1, страница %2 из %3"
+
+#: bookbridgegr_book_sheet.lua
+msgid "Checking…"
+msgstr "Проверка…"
+
+#: bookbridgegr_book_sheet.lua
+msgid "No position yet"
+msgstr "Позиции пока нет"
+
+#: bookbridgegr_book_sheet.lua
+msgid "Not checked yet"
+msgstr "Ещё не проверено"
+
+#: bookbridgegr_book_sheet.lua bookbridgegr_main_menu.lua
+msgid "This device"
+msgstr "Это устройство"
+
+#: bookbridgegr_book_sheet.lua bookbridgegr_catalog.lua bookbridgegr_main_menu.lua
+#: bookbridgegr_settings_page.lua bookbridgegr_sync_sheet.lua main.lua
+msgid "bookbridgeGR"
+msgstr "bookbridgeGR"
+
+#: bookbridgegr_book_sheet.lua bookbridgegr_settings_page.lua
+msgid "bookbridgeGR is further ahead"
+msgstr "В bookbridgeGR вы читали дальше"
+
+#: bookbridgegr_book_sheet.lua
+msgid "bookbridgeGR has an earlier place"
+msgstr "В bookbridgeGR сохранена более ранняя позиция"
+
+#: bookbridgegr_book_sheet.lua
+msgid "Go back to %1"
+msgstr "Вернуться к %1"
+
+#: bookbridgegr_book_sheet.lua
+msgid "Jump to %1"
+msgstr "Перейти к %1"
+
+#: bookbridgegr_book_sheet.lua
+msgid "Stay at %1"
+msgstr "Остаться на позиции %1"
+
+#: bookbridgegr_book_sheet.lua
+msgid "Stay here"
+msgstr "Остаться здесь"
+
+#: bookbridgegr_book_sheet.lua
+msgid "Reading time syncs either way. Highlights and bookmarks don't sync for this copy."
+msgstr "Время чтения синхронизируется в обе стороны. Выделения и закладки для этой копии не синхронизируются."
+
+#: bookbridgegr_book_sheet.lua
+msgid "Highlights, bookmarks and reading time sync either way."
+msgstr "Выделения, закладки и время чтения синхронизируются в обе стороны."
+
+#: bookbridgegr_book_sheet.lua
+msgid "When bookbridgeGR is ahead"
+msgstr "Когда bookbridgeGR впереди"
+
+#: bookbridgegr_book_sheet.lua
+msgid "When bookbridgeGR is behind"
+msgstr "Когда bookbridgeGR отстаёт"
+
+#: bookbridgegr_book_sheet.lua bookbridgegr_settings_page.lua
+msgid "Ask"
+msgstr "Спросить"
+
+#: bookbridgegr_book_sheet.lua bookbridgegr_menu_sheet.lua
+msgid "Synced %1"
+msgstr "Синхронизировано: %1"
+
+#: bookbridgegr_book_sheet.lua
+msgid "In bookbridgeGR"
+msgstr "В bookbridgeGR"
+
+#: bookbridgegr_book_sheet.lua
+msgid "Not matched yet"
+msgstr "Ещё не сопоставлено"
+
+#: bookbridgegr_book_sheet.lua bookbridgegr_menu_sheet.lua bookbridgegr_status_page.lua
+msgid "Syncing…"
+msgstr "Синхронизация…"
+
+#: bookbridgegr_book_sheet.lua bookbridgegr_main_menu.lua bookbridgegr_settings_page.lua
+msgid "Open bookbridgeGR"
+msgstr "Открыть bookbridgeGR"
+
+#: bookbridgegr_book_sheet.lua
+msgid "Could not sync: %1"
+msgstr "Не удалось синхронизировать: %1"
+
+#: bookbridgegr_book_sheet.lua
+msgid "This copy is a different file from the one in bookbridgeGR. Progress syncs as a percentage. Highlights and bookmarks don't sync. Download the book from bookbridgeGR to sync everything."
+msgstr "Эта копия отличается от файла в bookbridgeGR. Прогресс синхронизируется в процентах. Выделения и закладки не синхронизируются. Скачайте книгу из bookbridgeGR, чтобы синхронизировать всё."
+
+#: bookbridgegr_book_sheet.lua bookbridgegr_settings_page.lua
+msgid "Auto-sync"
+msgstr "Автосинхронизация"
+
+#: bookbridgegr_book_sheet.lua
+msgid "For every book"
+msgstr "Для каждой книги"
+
+#: bookbridgegr_book_sheet.lua
+msgid "Book details in bookbridgeGR"
+msgstr "Сведения о книге в bookbridgeGR"
+
+#: bookbridgegr_book_sheet.lua
+msgid "%1 highlights, %2 bookmarks"
+msgstr "Выделений: %1, закладок: %2"
+
+#: bookbridgegr_book_sheet.lua
+msgid "Open bookbridgeGR Home"
+msgstr "Открыть главную bookbridgeGR"
+
+#: bookbridgegr_book_sheet.lua bookbridgegr_book_sync.lua
+msgid "Book synced"
+msgstr "Книга синхронизирована"
+
+#: bookbridgegr_book_sync.lua
+msgid "bookbridgeGR sign-in failed. Check your account"
+msgstr "Не удалось войти в bookbridgeGR. Проверьте учётную запись"
+
+#: bookbridgegr_book_sync.lua
+msgid "bookbridgeGR server not reachable"
+msgstr "Сервер bookbridgeGR недоступен"
+
+#: bookbridgegr_book_sync.lua
+msgid "This book is not in your bookbridgeGR library"
+msgstr "Этой книги нет в вашей библиотеке bookbridgeGR"
+
+#: bookbridgegr_book_sync.lua
+msgid "1 reading event."
+msgid_plural "%1 reading events."
+msgstr[0] "Событий чтения: %1."
+msgstr[1] "Событий чтения: %1."
+msgstr[2] "Событий чтения: %1."
+msgstr[3] "Событий чтения: %1."
+
+#: bookbridgegr_book_sync.lua bookbridgegr_highlight_summary.lua
+msgid "Highlights synced: %1 uploaded, %2 applied, %3 deleted."
+msgstr "Выделения синхронизированы: отправлено - %1, применено - %2, удалено - %3."
+
+#: bookbridgegr_book_sync.lua bookbridgegr_sweep.lua main.lua
+msgid "bookbridgeGR server needs an update for two-way highlights."
+msgstr "Сервер bookbridgeGR нужно обновить для двусторонней синхронизации выделений."
+
+#: bookbridgegr_book_sync.lua bookbridgegr_sweep.lua
+msgid "Two-way highlight and bookmark sync is disabled."
+msgstr "Двусторонняя синхронизация цитат и закладок отключена."
+
+#: bookbridgegr_book_sync.lua
+msgid "Progress was not changed."
+msgstr "Прогресс не изменён."
+
+#: bookbridgegr_book_sync.lua
+msgid "Some uploads failed and will retry on the next sync."
+msgstr "Некоторые отправки завершились ошибкой и будут повторены при следующей синхронизации."
+
+#: bookbridgegr_book_sync.lua
+msgid "bookbridgeGR sync is already running"
+msgstr "Синхронизация bookbridgeGR уже выполняется"
+
+#: bookbridgegr_book_sync.lua main.lua
+msgid "Sign in to bookbridgeGR first"
+msgstr "Сначала войдите в bookbridgeGR"
+
+#: bookbridgegr_bookmarks.lua
+msgid "in %1"
+msgstr "в %1"
+
+#: bookbridgegr_bulk_sheet.lua
+msgid "Download books"
+msgstr "Загрузка книг"
+
+#: bookbridgegr_bulk_sheet.lua
+msgid "Download settings"
+msgstr "Настройки загрузки"
+
+#: bookbridgegr_bulk_sheet.lua bookbridgegr_download_sheet.lua
+msgid "Folder"
+msgstr "Папка"
+
+#: bookbridgegr_bulk_sheet.lua bookbridgegr_catalog.lua
+#: bookbridgegr_catalog_bulk_download.lua bookbridgegr_catalog_lists.lua
+msgid "Format"
+msgstr "Формат"
+
+#: bookbridgegr_bulk_sheet.lua bookbridgegr_catalog_bulk_download.lua
+msgid "Files already there"
+msgstr "Файлы уже существуют"
+
+#: bookbridgegr_bulk_sheet.lua bookbridgegr_catalog_bulk_download.lua
+msgid "Read-aloud EPUBs"
+msgstr "EPUB с озвучкой"
+
+#: bookbridgegr_bulk_sheet.lua
+msgid "How"
+msgstr "Как"
+
+#: bookbridgegr_bulk_sheet.lua
+msgid "Files already there are replaced"
+msgstr "Существующие файлы заменяются"
+
+#: bookbridgegr_bulk_sheet.lua
+msgid "Replacing a book can move its place and highlights. Each old file stays until its new copy is complete."
+msgstr "Замена книги может изменить её позицию и выделения. Старый файл сохраняется до завершения загрузки новой копии."
+
+#: bookbridgegr_bulk_sheet.lua
+msgid "%1 is already on this device"
+msgid_plural "%1 are already on this device"
+msgstr[0] "%1 уже находится на этом устройстве"
+msgstr[1] "%1 уже находятся на этом устройстве"
+msgstr[2] "%1 уже находятся на этом устройстве"
+msgstr[3] "%1 уже находятся на этом устройстве"
+
+#: bookbridgegr_bulk_sheet.lua
+msgid "%1 has no format this reader opens"
+msgid_plural "%1 have no format this reader opens"
+msgstr[0] "Для %1 нет формата, который открывает эта читалка"
+msgstr[1] "Для %1 нет формата, который открывает эта читалка"
+msgstr[2] "Для %1 нет формата, который открывает эта читалка"
+msgstr[3] "Для %1 нет формата, который открывает эта читалка"
+
+#: bookbridgegr_bulk_sheet.lua
+msgid "Downloading %1 of %2"
+msgstr "Загрузка %1 из %2"
+
+#: bookbridgegr_bulk_sheet.lua bookbridgegr_catalog_bulk_download.lua
+msgid "Getting ready…"
+msgstr "Подготовка…"
+
+#: bookbridgegr_bulk_sheet.lua bookbridgegr_catalog_bulk_download.lua
+#: bookbridgegr_catalog_download.lua bookbridgegr_download_sheet.lua
+msgid "Downloaded"
+msgstr "Скачано"
+
+#: bookbridgegr_bulk_sheet.lua
+msgid "Already here"
+msgstr "Уже здесь"
+
+#: bookbridgegr_bulk_sheet.lua
+msgid "Skipped"
+msgstr "Пропущено"
+
+#: bookbridgegr_bulk_sheet.lua bookbridgegr_catalog_bulk_download.lua
+msgid "Failed"
+msgstr "Ошибка"
+
+#: bookbridgegr_bulk_sheet.lua
+msgid "Stop after this book"
+msgstr "Остановить после этой книги"
+
+#: bookbridgegr_bulk_sheet.lua bookbridgegr_catalog_bulk_download.lua
+msgid "Stopping after this book…"
+msgstr "Остановка после этой книги…"
+
+#: bookbridgegr_bulk_sheet.lua bookbridgegr_catalog_bulk_download.lua
+msgid "%1, and %2 more"
+msgstr "%1 и ещё %2"
+
+#: bookbridgegr_bulk_sheet.lua
+msgid "These did not download"
+msgstr "Не удалось скачать"
+
+#: bookbridgegr_bulk_sheet.lua
+msgid "Retry failed"
+msgstr "Повторить неудачные"
+
+#: bookbridgegr_bulk_sheet.lua
+msgid "View on device"
+msgstr "Просмотреть на устройстве"
+
+#: bookbridgegr_bulk_sheet.lua bookbridgegr_catalog_board.lua
+#: bookbridgegr_download_sheet.lua bookbridgegr_list_pages.lua
+#: bookbridgegr_signin_page.lua bookbridgegr_sync_sheet.lua
+msgid "Done"
+msgstr "Готово"
+
+#: bookbridgegr_catalog.lua
+msgid "bookbridgeGR login failed. Check your KOReader credentials."
+msgstr "Не удалось войти в bookbridgeGR. Проверьте данные KOReader."
+
+#: bookbridgegr_catalog.lua bookbridgegr_main_menu.lua bookbridgegr_signin_page.lua
+msgid "Could not reach the bookbridgeGR server: %1"
+msgstr "Не удалось подключиться к серверу bookbridgeGR: %1"
+
+#: bookbridgegr_catalog.lua
+msgid "Could not reach the bookbridgeGR server."
+msgstr "Не удалось подключиться к серверу bookbridgeGR."
+
+#: bookbridgegr_catalog.lua
+msgid "Refreshing..."
+msgstr "Обновление…"
+
+#: bookbridgegr_catalog.lua bookbridgegr_catalog_detail.lua
+msgid "Offline cache"
+msgstr "Офлайн-кэш"
+
+#: bookbridgegr_catalog.lua
+msgid "Filter: %1"
+msgstr "Фильтр: %1"
+
+#: bookbridgegr_catalog.lua
+msgid "Results page %1"
+msgstr "Страница результатов %1"
+
+#: bookbridgegr_catalog.lua
+msgid "Loading..."
+msgstr "Загрузка…"
+
+#: bookbridgegr_catalog.lua
+msgid "bookbridgeGR server error (%1)."
+msgstr "Ошибка сервера bookbridgeGR (%1)."
+
+#: bookbridgegr_catalog.lua
+msgid "Could not reach the bookbridgeGR server. Check your connection."
+msgstr "Не удалось подключиться к серверу bookbridgeGR. Проверьте соединение."
+
+#: bookbridgegr_catalog.lua
+msgid "No libraries you can access."
+msgstr "Нет доступных библиотек."
+
+#: bookbridgegr_catalog.lua
+msgid "No collections yet."
+msgstr "Коллекций пока нет."
+
+#: bookbridgegr_catalog.lua
+msgid "No SmartScopes yet."
+msgstr "SmartScopes пока нет."
+
+#: bookbridgegr_catalog.lua
+msgid "No authors found."
+msgstr "Авторы не найдены."
+
+#: bookbridgegr_catalog.lua
+msgid "No series found."
+msgstr "Серии не найдены."
+
+#: bookbridgegr_catalog.lua
+msgid "No books match \"%1\"."
+msgstr "Книг, соответствующих «%1», нет."
+
+#: bookbridgegr_catalog.lua
+msgid "No books match these filters."
+msgstr "Книг, соответствующих этим фильтрам, нет."
+
+#: bookbridgegr_catalog.lua
+msgid "No books here yet."
+msgstr "Книг здесь пока нет."
+
+#: bookbridgegr_catalog.lua bookbridgegr_catalog_detail.lua
+#: bookbridgegr_catalog_lists.lua
+msgid "Opening %1…"
+msgstr "Открытие %1…"
+
+#: bookbridgegr_catalog.lua
+msgid "Filter this list"
+msgstr "Фильтровать список"
+
+#: bookbridgegr_catalog.lua
+msgid "Part of a name"
+msgstr "Часть названия"
+
+#: bookbridgegr_catalog.lua
+msgid "Filter"
+msgstr "Фильтр"
+
+#: bookbridgegr_catalog.lua bookbridgegr_text_entry.lua
+msgid "Or press Enter on the keyboard"
+msgstr "Или нажмите Enter на клавиатуре"
+
+#: bookbridgegr_catalog.lua
+msgid "Filtered by: %1"
+msgstr "Фильтр: %1"
+
+#: bookbridgegr_catalog.lua
+msgid "Show the whole list"
+msgstr "Показать весь список"
+
+#: bookbridgegr_catalog.lua bookbridgegr_list_pages.lua
+msgid "Libraries"
+msgstr "Библиотеки"
+
+#: bookbridgegr_catalog.lua bookbridgegr_catalog_lists.lua
+msgid "Opening books…"
+msgstr "Открытие книг…"
+
+#: bookbridgegr_catalog.lua
+msgid "No downloaded books are linked on this device yet"
+msgstr "На этом устройстве пока нет связанных скачанных книг"
+
+#: bookbridgegr_catalog.lua
+msgid "%1 search: %2"
+msgstr "Поиск %1: %2"
+
+#: bookbridgegr_catalog.lua bookbridgegr_catalog_lists.lua
+msgid "Search: %1"
+msgstr "Поиск: %1"
+
+#: bookbridgegr_catalog.lua
+msgid "Search bookbridgeGR"
+msgstr "Поиск в bookbridgeGR"
+
+#: bookbridgegr_catalog.lua
+msgid "Search in %1"
+msgstr "Поиск в %1"
+
+#: bookbridgegr_catalog.lua
+msgid "Title, author, series or ISBN"
+msgstr "Название, автор, серия или ISBN"
+
+#: bookbridgegr_catalog.lua bookbridgegr_catalog_lists.lua bookbridgegr_catalog_util.lua
+#: bookbridgegr_detail_view.lua
+msgid "All"
+msgstr "Все"
+
+#: bookbridgegr_catalog.lua
+msgid "Order: %1"
+msgstr "Порядок: %1"
+
+#: bookbridgegr_catalog.lua bookbridgegr_main_menu.lua
+msgid "%1 (%2)"
+msgstr "%1 (%2)"
+
+#: bookbridgegr_catalog.lua
+msgid "%1 book - Sort: %2"
+msgid_plural "%1 books - Sort: %2"
+msgstr[0] "%1 книга - сортировка: %2"
+msgstr[1] "%1 книги - сортировка: %2"
+msgstr[2] "%1 книг - сортировка: %2"
+msgstr[3] "%1 книги - сортировка: %2"
+
+#: bookbridgegr_catalog.lua
+msgid "Sort: %1"
+msgstr "Сортировка: %1"
+
+#. TRANSLATORS: %1 is the line so far (count and sort), %2 the active filters.
+#: bookbridgegr_catalog.lua
+msgid "%1 - Filter: %2"
+msgstr "%1 - Фильтр: %2"
+
+#: bookbridgegr_catalog.lua
+msgid "Read %1/%2 - %3"
+msgstr "Прочитано %1/%2 - %3"
+
+#: bookbridgegr_catalog.lua
+msgid "Sort books"
+msgstr "Сортировать книги"
+
+#: bookbridgegr_catalog.lua
+msgid "%1 x %2"
+msgstr "%1 × %2"
+
+#: bookbridgegr_catalog.lua
+msgid "Grid (columns x rows)"
+msgstr "Сетка (столбцы × строки)"
+
+#: bookbridgegr_catalog.lua
+msgid "Read status"
+msgstr "Статус чтения"
+
+#: bookbridgegr_catalog.lua
+msgid "The books you selected"
+msgstr "Выбранные книги"
+
+#: bookbridgegr_catalog.lua bookbridgegr_catalog_bulk_download.lua
+#: bookbridgegr_catalog_lists.lua
+msgid "Selected books"
+msgstr "Выбранные книги"
+
+#: bookbridgegr_catalog.lua
+msgid "This page"
+msgstr "Эта страница"
+
+#: bookbridgegr_catalog.lua bookbridgegr_catalog_bulk_download.lua
+msgid "Current page"
+msgstr "Текущая страница"
+
+#: bookbridgegr_catalog.lua
+msgid "Everything in this list"
+msgstr "Всё в этом списке"
+
+#: bookbridgegr_catalog.lua bookbridgegr_catalog_bulk_download.lua
+msgid "Current list"
+msgstr "Текущий список"
+
+#: bookbridgegr_catalog.lua
+msgid "View: List"
+msgstr "Вид: список"
+
+#: bookbridgegr_catalog.lua
+msgid "View: Mosaic"
+msgstr "Вид: плитка"
+
+#: bookbridgegr_catalog.lua
+msgid "Titles: Hidden"
+msgstr "Названия: скрывать"
+
+#: bookbridgegr_catalog.lua
+msgid "Titles: Shown"
+msgstr "Названия: показывать"
+
+#: bookbridgegr_catalog.lua
+msgid "Refresh"
+msgstr "Обновить"
+
+#: bookbridgegr_catalog.lua
+msgid "Filter..."
+msgstr "Фильтр…"
+
+#: bookbridgegr_catalog.lua
+msgid "Clear filter"
+msgstr "Очистить фильтр"
+
+#: bookbridgegr_catalog.lua bookbridgegr_catalog_bulk_download.lua
+#: bookbridgegr_catalog_lists.lua
+msgid "Select books"
+msgstr "Выбрать книги"
+
+#: bookbridgegr_catalog.lua bookbridgegr_catalog_lists.lua
+msgid "Download..."
+msgstr "Скачать…"
+
+#: bookbridgegr_catalog.lua
+msgid "Status: %1"
+msgstr "Статус: %1"
+
+#: bookbridgegr_catalog.lua
+msgid "Format: %1"
+msgstr "Формат: %1"
+
+#: bookbridgegr_catalog.lua
+msgid "Grid: %1"
+msgstr "Сетка: %1"
+
+#: bookbridgegr_catalog.lua bookbridgegr_catalog_dashboard.lua
+msgid "Dashboard"
+msgstr "Обзор"
+
+#: bookbridgegr_catalog.lua bookbridgegr_menu_sheet.lua
+msgid "Close bookbridgeGR"
+msgstr "Закрыть bookbridgeGR"
+
+#: bookbridgegr_catalog.lua
+msgid "This bookbridgeGR server does not support catalog edits."
+msgstr "Этот сервер bookbridgeGR не поддерживает изменение каталога."
+
+#: bookbridgegr_catalog.lua
+msgid "Loading the next page…"
+msgstr "Загрузка следующей страницы…"
+
+#: bookbridgegr_catalog_board.lua
+msgid "%1 widget does not fit at this interface size"
+msgid_plural "%1 widgets do not fit at this interface size"
+msgstr[0] "Виджет %1 не помещается при таком размере интерфейса"
+msgstr[1] "Виджета %1 не помещаются при таком размере интерфейса"
+msgstr[2] "Виджетов %1 не помещаются при таком размере интерфейса"
+msgstr[3] "Виджета %1 не помещаются при таком размере интерфейса"
+
+#: bookbridgegr_catalog_board.lua
+msgid "Tap a widget to move, resize or remove it"
+msgstr "Нажмите на виджет, чтобы переместить, изменить размер или удалить его"
+
+#: bookbridgegr_catalog_board.lua
+msgid "Edit %1"
+msgstr "Изменить: %1"
+
+#: bookbridgegr_catalog_board.lua
+msgid "Add widget"
+msgstr "Добавить виджет"
+
+#: bookbridgegr_catalog_board.lua bookbridgegr_catalog_lists.lua
+msgid "All books"
+msgstr "Все книги"
+
+#: bookbridgegr_catalog_board.lua
+msgid "Wide"
+msgstr "Широкий"
+
+#: bookbridgegr_catalog_board.lua
+msgid "Size"
+msgstr "Размер"
+
+#: bookbridgegr_catalog_board.lua
+msgid "Earlier"
+msgstr "Ранее"
+
+#: bookbridgegr_catalog_board.lua bookbridgegr_update_sheet.lua
+msgid "Later"
+msgstr "Позже"
+
+#: bookbridgegr_catalog_board.lua
+msgid "Page"
+msgstr "Страница"
+
+#: bookbridgegr_catalog_board.lua
+msgid "Remove"
+msgstr "Удалить"
+
+#: bookbridgegr_catalog_board.lua
+msgid "Add a widget"
+msgstr "Добавить виджет"
+
+#: bookbridgegr_catalog_board.lua
+msgid "%1 widgets · %2 new"
+msgstr "Виджетов: %1 · новых: %2"
+
+#: bookbridgegr_catalog_board.lua bookbridgegr_settings_page.lua
+msgid "Reader"
+msgstr "Чтение"
+
+#: bookbridgegr_catalog_board.lua
+msgid "Your book first, then your pile, highlight and shelves"
+msgstr "Сначала ваша книга, затем стопка, выделение и полки"
+
+#: bookbridgegr_catalog_board.lua
+msgid "Year in reading, records and forecast up front"
+msgstr "Год чтения, статистика и прогноз на виду"
+
+#: bookbridgegr_catalog_board.lua
+msgid "Pick back up, Up next and Want to read first"
+msgstr "Сначала «Вернуться к чтению», «Далее» и «Хочу прочитать»"
+
+#: bookbridgegr_catalog_board.lua
+msgid "Set up your dashboard"
+msgstr "Настройте главную страницу"
+
+#: bookbridgegr_catalog_board.lua
+msgid "Pick a starting layout. Each comes with four pages, Home, Insights, Library and Decor, that you can change any time: hold a widget to edit it."
+msgstr "Выберите начальную раскладку. Каждая включает четыре страницы: главную, аналитику, библиотеку и оформление. Их можно изменить в любой момент, удерживая виджет."
+
+#: bookbridgegr_catalog_board.lua
+msgid "%1 comes with four pages"
+msgstr "%1 включает четыре страницы"
+
+#: bookbridgegr_catalog_board.lua
+msgid "Start with %1"
+msgstr "Начать с %1"
+
+#: bookbridgegr_catalog_board.lua
+msgid "Finding books..."
+msgstr "Поиск книг…"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "EPUB first"
+msgstr "Сначала EPUB"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "PDF first"
+msgstr "Сначала PDF"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "Comics first"
+msgstr "Сначала комиксы"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "Skip existing"
+msgstr "Пропускать существующие"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "Overwrite existing"
+msgstr "Перезаписывать существующие"
+
+#: bookbridgegr_catalog_bulk_download.lua bookbridgegr_catalog_lists.lua
+msgid "1 selected"
+msgid_plural "%1 selected"
+msgstr[0] "Выбрано: %1"
+msgstr[1] "Выбрано: %1"
+msgstr[2] "Выбрано: %1"
+msgstr[3] "Выбрано: %1"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "%1 book selected"
+msgid_plural "%1 books selected"
+msgstr[0] "Выбрана %1 книга"
+msgstr[1] "Выбрано %1 книги"
+msgstr[2] "Выбрано %1 книг"
+msgstr[3] "Выбрано %1 книги"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "Download selected"
+msgstr "Скачать выбранные"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "Select this page"
+msgstr "Выбрать эту страницу"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "Clear the selection"
+msgstr "Очистить выбор"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "Done selecting"
+msgstr "Завершить выбор"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "bookbridgeGR default"
+msgstr "По умолчанию bookbridgeGR"
+
+#: bookbridgegr_catalog_bulk_download.lua bookbridgegr_detail_data.lua
+msgid "With narration"
+msgstr "С озвучкой"
+
+#: bookbridgegr_catalog_bulk_download.lua bookbridgegr_detail_data.lua
+msgid "Text only"
+msgstr "Только текст"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "Saved in bookbridgeGR for this device. Books already here stay as they are."
+msgstr "Сохранено в настройках bookbridgeGR для этого устройства. Уже имеющиеся книги останутся без изменений."
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "Whatever your bookbridgeGR settings say"
+msgstr "Согласно настройкам bookbridgeGR"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "Narration taken out, so books stay small"
+msgstr "Озвучка удалена, чтобы книги занимали меньше места"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "The audio comes too"
+msgstr "Аудио также будет скачано"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "Which file to take when a book has several"
+msgstr "Какой файл выбирать, если у книги их несколько"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "Can move a book's place and highlights"
+msgstr "Может изменить позицию и выделения книги"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "Download %1 book"
+msgid_plural "Download %1 books"
+msgstr[0] "Скачать %1 книгу"
+msgstr[1] "Скачать %1 книги"
+msgstr[2] "Скачать %1 книг"
+msgstr[3] "Скачать %1 книги"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "A bulk download is already running."
+msgstr "Массовая загрузка уже выполняется."
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "No books to download."
+msgstr "Нет книг для загрузки."
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "Could not prepare bulk download."
+msgstr "Не удалось подготовить массовую загрузку."
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "Resuming previous bulk download..."
+msgstr "Возобновление предыдущей массовой загрузки…"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "Could not load the selected books."
+msgstr "Не удалось загрузить выбранные книги."
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "Loading list page %1..."
+msgstr "Загрузка страницы списка %1…"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "Path conflict - using unique filename"
+msgstr "Конфликт пути - используется уникальное имя файла"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "Checking book..."
+msgstr "Проверка книги…"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "Already on device - skipping"
+msgstr "Уже на устройстве - пропуск"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "No supported format - skipping"
+msgstr "Нет поддерживаемого формата - пропуск"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "Loading book details..."
+msgstr "Загрузка сведений о книге…"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "Could not load book details"
+msgstr "Не удалось загрузить сведения о книге"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "Already downloaded - skipping"
+msgstr "Уже скачано - пропуск"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "File already exists - skipping"
+msgstr "Файл уже существует - пропуск"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "Download failed"
+msgstr "Ошибка загрузки"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "Download complete"
+msgstr "Загрузка завершена"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "Downloading - %1"
+msgstr "Загрузка - %1"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "Downloading..."
+msgstr "Загрузка…"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "Bulk download complete"
+msgstr "Массовая загрузка завершена"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "Bulk download stopped"
+msgstr "Массовая загрузка остановлена"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "Linked for sync"
+msgstr "Связано для синхронизации"
+
+#: bookbridgegr_catalog_bulk_download.lua bookbridgegr_download_sheet.lua
+msgid "Already on this device"
+msgstr "Уже на этом устройстве"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "Already downloaded"
+msgstr "Уже скачано"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "Kept a file not from bookbridgeGR"
+msgstr "Сохранён файл не из bookbridgeGR"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "Saved under a new name"
+msgstr "Сохранено под новым именем"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "No format this reader opens"
+msgstr "Нет формата, который открывает эта читалка"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "Stopped at the %1 page enumeration limit. Run it again to continue."
+msgstr "Остановлено на ограничении перечисления в %1 страниц. Запустите снова, чтобы продолжить."
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "The book list could not be loaded to the end. Run it again to continue."
+msgstr "Не удалось загрузить список книг до конца. Запустите снова, чтобы продолжить."
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "Books whose file names clashed were saved with their bookbridgeGR ID added."
+msgstr "Книги с совпадающими именами файлов сохранены с добавленным ID bookbridgeGR."
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "Files not from bookbridgeGR were already there and were kept: %1"
+msgstr "Файлы не из bookbridgeGR уже находились на устройстве и сохранены: %1"
+
+#: bookbridgegr_catalog_bulk_download.lua
+msgid "Failed downloads"
+msgstr "Неудачные загрузки"
+
+#: bookbridgegr_catalog_dashboard.lua
+msgid "Updating Home…"
+msgstr "Обновление главной…"
+
+#: bookbridgegr_catalog_dashboard.lua
+msgid "Home needs a newer bookbridgeGR server. Showing the catalog instead."
+msgstr "Для главной нужен более новый сервер bookbridgeGR. Вместо неё показывается каталог."
+
+#: bookbridgegr_catalog_detail.lua
+msgid "%1 #%2"
+msgstr "%1 №%2"
+
+#: bookbridgegr_catalog_detail.lua
+msgid "%1 (text only)"
+msgstr "%1 (только текст)"
+
+#: bookbridgegr_catalog_detail.lua bookbridgegr_catalog_lists.lua
+msgctxt "Book field"
+msgid "Series"
+msgstr "Серия"
+
+#: bookbridgegr_catalog_detail.lua bookbridgegr_detail_data.lua
+msgid "Publisher"
+msgstr "Издатель"
+
+#: bookbridgegr_catalog_detail.lua bookbridgegr_detail_data.lua
+msgid "Published"
+msgstr "Опубликовано"
+
+#: bookbridgegr_catalog_detail.lua bookbridgegr_detail_data.lua
+#: bookbridgegr_main_menu.lua
+msgid "Language"
+msgstr "Язык"
+
+#: bookbridgegr_catalog_detail.lua
+msgid "ISBN-13"
+msgstr "ISBN-13"
+
+#: bookbridgegr_catalog_detail.lua
+msgid "ISBN-10"
+msgstr "ISBN-10"
+
+#: bookbridgegr_catalog_detail.lua
+msgid "File"
+msgstr "Файл"
+
+#: bookbridgegr_catalog_detail.lua bookbridgegr_catalog_lists.lua
+#: bookbridgegr_detail_data.lua
+msgid "Added"
+msgstr "Добавлено"
+
+#: bookbridgegr_catalog_detail.lua
+msgid "Opening the book…"
+msgstr "Открытие книги…"
+
+#: bookbridgegr_catalog_detail.lua
+msgid "Saving the read status…"
+msgstr "Сохранение статуса чтения…"
+
+#: bookbridgegr_catalog_detail.lua
+msgid "Marked %1"
+msgstr "Отмечено: %1"
+
+#: bookbridgegr_catalog_detail.lua
+msgid "Saving your rating…"
+msgstr "Сохранение оценки…"
+
+#: bookbridgegr_catalog_detail.lua
+msgid "Rating cleared"
+msgstr "Оценка удалена"
+
+#: bookbridgegr_catalog_detail.lua
+msgid "Rating saved"
+msgstr "Оценка сохранена"
+
+#: bookbridgegr_catalog_detail.lua
+msgid "No supported format"
+msgstr "Нет поддерживаемого формата"
+
+#: bookbridgegr_catalog_detail.lua
+msgid "Download %1 - %2"
+msgstr "Скачать %1 - %2"
+
+#: bookbridgegr_catalog_detail.lua
+msgid "Download (%1)"
+msgstr "Скачать (%1)"
+
+#: bookbridgegr_catalog_detail.lua
+msgid "unsupported"
+msgstr "не поддерживается"
+
+#: bookbridgegr_catalog_detail.lua bookbridgegr_highlight_sheet.lua
+msgid "Book details"
+msgstr "Сведения о книге"
+
+#: bookbridgegr_catalog_detail.lua
+msgid "Mark as unread"
+msgstr "Отметить непрочитанной"
+
+#: bookbridgegr_catalog_detail.lua
+msgid "Mark as read"
+msgstr "Отметить прочитанной"
+
+#: bookbridgegr_catalog_detail.lua bookbridgegr_detail_data.lua
+#: bookbridgegr_detail_view.lua
+msgid "More by %1"
+msgstr "Ещё от %1"
+
+#: bookbridgegr_catalog_detail.lua bookbridgegr_detail_data.lua
+msgid "More by this author"
+msgstr "Ещё от этого автора"
+
+#: bookbridgegr_catalog_detail.lua
+msgid "Open series"
+msgstr "Открыть серию"
+
+#: bookbridgegr_catalog_detail.lua
+msgid "Highlights (%1)"
+msgstr "Выделения (%1)"
+
+#: bookbridgegr_catalog_detail.lua
+msgid "Refresh from bookbridgeGR"
+msgstr "Обновить из bookbridgeGR"
+
+#: bookbridgegr_catalog_detail.lua
+msgid "Remove from device"
+msgstr "Удалить с устройства"
+
+#: bookbridgegr_catalog_detail.lua bookbridgegr_download_sheet.lua
+msgid "Download cancelled"
+msgstr "Загрузка отменена"
+
+#: bookbridgegr_catalog_detail.lua
+msgid "No highlights in this book yet"
+msgstr "В этой книге пока нет выделений"
+
+#: bookbridgegr_catalog_download.lua
+msgid "Loading EPUB delivery preference..."
+msgstr "Загрузка настройки EPUB…"
+
+#: bookbridgegr_catalog_download.lua
+msgid "Saving EPUB delivery preference..."
+msgstr "Сохранение настройки EPUB…"
+
+#: bookbridgegr_catalog_download.lua
+msgid "Loading book..."
+msgstr "Загрузка книги…"
+
+#: bookbridgegr_catalog_download.lua bookbridgegr_download_sheet.lua
+msgid "No file this reader can open"
+msgstr "Нет файла, который может открыть эта читалка"
+
+#: bookbridgegr_catalog_download.lua
+msgid ""
+"Downloading:\n"
+"%1\n"
+"\n"
+"%2"
+msgstr ""
+"Загрузка:\n"
+"%1\n"
+"\n"
+"%2"
+
+#: bookbridgegr_catalog_download.lua bookbridgegr_catalog_lists.lua
+msgid "This book is not on this device. Connect to bookbridgeGR to download it."
+msgstr "Этой книги нет на устройстве. Подключитесь к bookbridgeGR, чтобы скачать её."
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Opening shelves…"
+msgstr "Открытие полок…"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Shelves"
+msgstr "Полки"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Searching for “%1”…"
+msgstr "Поиск «%1»…"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Searching..."
+msgstr "Поиск…"
+
+#: bookbridgegr_catalog_lists.lua bookbridgegr_catalog_util.lua
+msgid "Series order"
+msgstr "Порядок в серии"
+
+#: bookbridgegr_catalog_lists.lua bookbridgegr_catalog_util.lua
+msgid "Publication date"
+msgstr "Дата публикации"
+
+#: bookbridgegr_catalog_lists.lua bookbridgegr_catalog_util.lua
+msgid "Title"
+msgstr "Название"
+
+#: bookbridgegr_catalog_lists.lua bookbridgegr_detail_view.lua
+msgid "Last read"
+msgstr "Последнее чтение"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Added to library"
+msgstr "Добавлено в библиотеку"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "First to last"
+msgstr "От первого к последнему"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Last to first"
+msgstr "От последнего к первому"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Newest"
+msgstr "Сначала новые"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Oldest"
+msgstr "Сначала старые"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "A–Z"
+msgstr "А–Я"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Z–A"
+msgstr "Я–А"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Oldest first"
+msgstr "Сначала старые"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Recent first"
+msgstr "Сначала новые"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Still checking which books are on this device"
+msgstr "Проверяем, какие книги находятся на устройстве"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Sort and filter"
+msgstr "Сортировка и фильтр"
+
+#: bookbridgegr_catalog_lists.lua bookbridgegr_catalog_util.lua
+#: bookbridgegr_detail_view.lua
+msgid "Finished"
+msgstr "Прочитано"
+
+#: bookbridgegr_catalog_lists.lua bookbridgegr_catalog_util.lua
+#: bookbridgegr_list_data.lua
+msgid "Reading"
+msgstr "Читаю"
+
+#: bookbridgegr_catalog_lists.lua bookbridgegr_catalog_util.lua
+#: bookbridgegr_detail_data.lua
+msgid "Unread"
+msgstr "Не прочитано"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Saved for this list"
+msgstr "Сохранено для этого списка"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "All libraries"
+msgstr "Все библиотеки"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Any"
+msgstr "Любой"
+
+#: bookbridgegr_catalog_lists.lua bookbridgegr_catalog_util.lua
+msgid "Author"
+msgstr "Автор"
+
+#: bookbridgegr_catalog_lists.lua bookbridgegr_catalog_util.lua
+#: bookbridgegr_list_data.lua bookbridgegr_list_pages.lua
+msgid "Read"
+msgstr "Прочитано"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "All series"
+msgstr "Все серии"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Everyone"
+msgstr "Все"
+
+#: bookbridgegr_catalog_lists.lua
+msgctxt "Series filter"
+msgid "Finished"
+msgstr "Прочитано"
+
+#: bookbridgegr_catalog_lists.lua
+msgctxt "Authors filter"
+msgid "Read"
+msgstr "Прочитано"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Reading now"
+msgstr "Читаю сейчас"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Most books"
+msgstr "Больше всего книг"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Name"
+msgstr "Название"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Loading libraries…"
+msgstr "Загрузка библиотек…"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Marking %1 of %2 read…"
+msgstr "Отметка прочитанного: %1 из %2…"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Marked %1 read. %2 could not be updated."
+msgstr "%1 отмечено прочитанным. Не удалось обновить: %2."
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Marked %1 read"
+msgstr "%1 отмечено прочитанным"
+
+#: bookbridgegr_catalog_lists.lua bookbridgegr_list_pages.lua
+msgid "Nothing matches “%1”"
+msgstr "Ничего не найдено по запросу «%1»"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Try fewer words, or search the whole library from the header."
+msgstr "Попробуйте ввести меньше слов или выполните поиск по всей библиотеке в заголовке."
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Books you have not downloaded appear here."
+msgstr "Здесь появляются книги, которые вы не скачали."
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Clear filters"
+msgstr "Очистить фильтры"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Every book here is on this device"
+msgstr "Все книги здесь уже на этом устройстве"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Clear a filter to see more."
+msgstr "Очистите фильтр, чтобы увидеть больше."
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Nothing matches these filters"
+msgstr "По этим фильтрам ничего не найдено"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Authors appear here as books are added to your libraries."
+msgstr "Авторы появятся здесь, когда в библиотеки будут добавлены книги."
+
+#: bookbridgegr_catalog_lists.lua
+msgid "No authors yet"
+msgstr "Авторов пока нет"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "No series yet"
+msgstr "Серий пока нет"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Series appear here as books that belong to one are added."
+msgstr "Серии появятся здесь, когда будут добавлены относящиеся к ним книги."
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Books you add to bookbridgeGR appear here."
+msgstr "Добавленные в bookbridgeGR книги появятся здесь."
+
+#: bookbridgegr_catalog_lists.lua
+msgid "No books here yet"
+msgstr "Книг здесь пока нет"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Author A–Z"
+msgstr "Автор А–Я"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Title A–Z"
+msgstr "Название А–Я"
+
+#: bookbridgegr_catalog_lists.lua bookbridgegr_catalog_util.lua
+msgid "Recently updated"
+msgstr "Недавно обновлённые"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Author Z–A"
+msgstr "Автор Я–А"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Reverse series order"
+msgstr "Обратный порядок серии"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Title Z–A"
+msgstr "Название Я–А"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "%1 (oldest)"
+msgstr "%1 (сначала старые)"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Publication date (oldest)"
+msgstr "Дата публикации (сначала старые)"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Publication date (newest)"
+msgstr "Дата публикации (сначала новые)"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Not on device"
+msgstr "Не на устройстве"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Name A–Z"
+msgstr "Название А–Я"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Name Z–A"
+msgstr "Название Я–А"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Tap books to add or remove"
+msgstr "Нажимайте на книги, чтобы добавлять или удалять"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Tap covers to add or remove"
+msgstr "Нажимайте на обложки, чтобы добавлять или удалять"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "%1 · last read first"
+msgstr "%1 · сначала недавно читавшиеся"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "%1 · oldest read first"
+msgstr "%1 · сначала давно читавшиеся"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "most books first"
+msgstr "сначала с большим числом книг"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "%1 author"
+msgid_plural "%1 authors"
+msgstr[0] "%1 автор"
+msgstr[1] "%1 автора"
+msgstr[2] "%1 авторов"
+msgstr[3] "%1 автора"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "1 series"
+msgid_plural "%1 series"
+msgstr[0] "%1 серия"
+msgstr[1] "%1 серии"
+msgstr[2] "%1 серий"
+msgstr[3] "%1 серии"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Pick a series"
+msgstr "Выберите серию"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Pick an author"
+msgstr "Выберите автора"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Their books become a shelf on Home"
+msgstr "Их книги станут полкой на главной"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Author · %1 in your library"
+msgstr "Автор · %1 в вашей библиотеке"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "%1 results for “%2”"
+msgstr "Результатов по запросу «%2»: %1"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "%1 library"
+msgid_plural "%1 libraries"
+msgstr[0] "%1 библиотека"
+msgstr[1] "%1 библиотеки"
+msgstr[2] "%1 библиотек"
+msgstr[3] "%1 библиотеки"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "%1 collection"
+msgid_plural "%1 collections"
+msgstr[0] "%1 коллекция"
+msgstr[1] "%1 коллекции"
+msgstr[2] "%1 коллекций"
+msgstr[3] "%1 коллекции"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "%1 scope"
+msgid_plural "%1 scopes"
+msgstr[0] "%1 область"
+msgstr[1] "%1 области"
+msgstr[2] "%1 областей"
+msgstr[3] "%1 области"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Its books become a shelf on Home"
+msgstr "Её книги станут полкой на главной"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Pick a shelf"
+msgstr "Выберите полку"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Standalone"
+msgstr "Отдельная книга"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Books %1 – %2"
+msgstr "Книги %1 – %2"
+
+#: bookbridgegr_catalog_lists.lua
+msgid "saved list from %1. Books on this device open."
+msgstr "сохранённый список из %1. Книги на устройстве открываются."
+
+#: bookbridgegr_catalog_lists.lua bookbridgegr_list_view.lua
+msgid "saved list. Books on this device open."
+msgstr "сохранённый список. Книги на устройстве открываются."
+
+#: bookbridgegr_catalog_lists.lua
+msgid "Mark read"
+msgstr "Отметить прочитанным"
+
+#: bookbridgegr_catalog_util.lua
+msgid "Recently read"
+msgstr "Недавно прочитанные"
+
+#: bookbridgegr_catalog_util.lua
+msgid "A-Z"
+msgstr "А-Я"
+
+#: bookbridgegr_catalog_util.lua
+msgid "Z-A"
+msgstr "Я-А"
+
+#: bookbridgegr_catalog_util.lua
+msgid "newest first"
+msgstr "сначала новые"
+
+#: bookbridgegr_catalog_util.lua
+msgid "oldest first"
+msgstr "сначала старые"
+
+#: bookbridgegr_catalog_util.lua bookbridgegr_list_data.lua
+msgid "To read"
+msgstr "К прочтению"
+
+#: bookbridgegr_catalog_util.lua
+msgid "On hold"
+msgstr "Отложено"
+
+#: bookbridgegr_catalog_util.lua bookbridgegr_list_data.lua
+msgid "Rereading"
+msgstr "Перечитываю"
+
+#: bookbridgegr_catalog_util.lua
+msgid "Skimmed"
+msgstr "Просмотрено"
+
+#: bookbridgegr_catalog_util.lua
+msgid "Abandoned"
+msgstr "Брошено"
+
+#: bookbridgegr_catalog_util.lua
+msgid "1 day ago"
+msgid_plural "%1 days ago"
+msgstr[0] "%1 день назад"
+msgstr[1] "%1 дня назад"
+msgstr[2] "%1 дней назад"
+msgstr[3] "%1 дня назад"
+
+#: bookbridgegr_catalog_util.lua
+msgid "The download destination is outside the selected folder or contains a symbolic link."
+msgstr "Папка загрузки находится вне выбранной папки или содержит символическую ссылку."
+
+#: bookbridgegr_catalog_util.lua
+msgid "Could not create a temporary download folder in the selected folder."
+msgstr "Не удалось создать временную папку загрузки в выбранной папке."
+
+#: bookbridgegr_catalog_util.lua
+msgid "The downloaded file failed its integrity check. Retry the download. The previous file was kept."
+msgstr "Загруженный файл не прошёл проверку целостности. Повторите загрузку. Предыдущий файл сохранён."
+
+#: bookbridgegr_catalog_util.lua
+msgid "The download was incomplete. Retry the download. The previous file was kept."
+msgstr "Загрузка неполная. Повторите загрузку. Предыдущий файл сохранён."
+
+#: bookbridgegr_catalog_util.lua
+msgid "The download exceeded its expected size. The previous file was kept."
+msgstr "Размер загрузки превысил ожидаемый. Предыдущий файл сохранён."
+
+#: bookbridgegr_catalog_util.lua
+msgid "Could not save the download. Check free space and folder permissions. The previous file was kept."
+msgstr "Не удалось сохранить загрузку. Проверьте свободное место и права доступа к папке. Предыдущий файл сохранён."
+
+#: bookbridgegr_catalog_widgets.lua
+msgid "No cover"
+msgstr "Нет обложки"
+
+#: bookbridgegr_catalog_widgets.lua
+msgid "Loading cover"
+msgstr "Загрузка обложки"
+
+#: bookbridgegr_catalog_widgets.lua
+msgid "Cover unavailable"
+msgstr "Обложка недоступна"
+
+#: bookbridgegr_dates.lua
+msgctxt "Month in a date"
+msgid "February"
+msgstr "февраля"
+
+#. TRANSLATORS: each month as it reads inside a date, after a day number ("24 November"): use the form your language needs there, such as the genitive in Russian or lower case in Spanish.
+#: bookbridgegr_dates.lua
+msgctxt "Month in a date"
+msgid "January"
+msgstr "января"
+
+#: bookbridgegr_dates.lua
+msgctxt "Month in a date"
+msgid "April"
+msgstr "апреля"
+
+#: bookbridgegr_dates.lua
+msgctxt "Month in a date"
+msgid "March"
+msgstr "марта"
+
+#: bookbridgegr_dates.lua
+msgctxt "Month in a date"
+msgid "June"
+msgstr "июня"
+
+#: bookbridgegr_dates.lua
+msgctxt "Month in a date"
+msgid "May"
+msgstr "мая"
+
+#: bookbridgegr_dates.lua
+msgctxt "Month in a date"
+msgid "August"
+msgstr "августа"
+
+#: bookbridgegr_dates.lua
+msgctxt "Month in a date"
+msgid "July"
+msgstr "июля"
+
+#: bookbridgegr_dates.lua
+msgctxt "Month in a date"
+msgid "October"
+msgstr "октября"
+
+#: bookbridgegr_dates.lua
+msgctxt "Month in a date"
+msgid "September"
+msgstr "сентября"
+
+#: bookbridgegr_dates.lua
+msgctxt "Month in a date"
+msgid "December"
+msgstr "декабря"
+
+#: bookbridgegr_dates.lua
+msgctxt "Month in a date"
+msgid "November"
+msgstr "ноября"
+
+#: bookbridgegr_dates.lua
+msgctxt "Short month in a date"
+msgid "Feb"
+msgstr "февр."
+
+#. TRANSLATORS: each short month as it reads inside a date ("24 Nov"), in the form your language needs there.
+#: bookbridgegr_dates.lua
+msgctxt "Short month in a date"
+msgid "Jan"
+msgstr "янв."
+
+#: bookbridgegr_dates.lua
+msgctxt "Short month in a date"
+msgid "Apr"
+msgstr "апр."
+
+#: bookbridgegr_dates.lua
+msgctxt "Short month in a date"
+msgid "Mar"
+msgstr "мар."
+
+#: bookbridgegr_dates.lua
+msgctxt "Short month in a date"
+msgid "Jun"
+msgstr "июн."
+
+#: bookbridgegr_dates.lua
+msgctxt "Short month in a date"
+msgid "May"
+msgstr "мая"
+
+#: bookbridgegr_dates.lua
+msgctxt "Short month in a date"
+msgid "Aug"
+msgstr "авг."
+
+#: bookbridgegr_dates.lua
+msgctxt "Short month in a date"
+msgid "Jul"
+msgstr "июл."
+
+#: bookbridgegr_dates.lua
+msgctxt "Short month in a date"
+msgid "Oct"
+msgstr "окт."
+
+#: bookbridgegr_dates.lua
+msgctxt "Short month in a date"
+msgid "Sep"
+msgstr "сент."
+
+#: bookbridgegr_dates.lua
+msgctxt "Short month in a date"
+msgid "Dec"
+msgstr "дек."
+
+#: bookbridgegr_dates.lua
+msgctxt "Short month in a date"
+msgid "Nov"
+msgstr "нояб."
+
+#. TRANSLATORS: %1 is the short month as it reads inside a date, %2 the day of the month.
+#: bookbridgegr_dates.lua
+msgctxt "Month and day"
+msgid "%1 %2"
+msgstr "%2 %1"
+
+#: bookbridgegr_delivery.lua
+msgid "The server returned an invalid EPUB delivery preference. Reconnect and retry."
+msgstr "Сервер вернул некорректную настройку EPUB. Подключитесь снова и повторите попытку."
+
+#: bookbridgegr_delivery.lua
+msgid "Could not load the EPUB delivery default from bookbridgeGR. Reconnect and retry, or choose a variant for this download."
+msgstr "Не удалось получить настройку EPUB из bookbridgeGR. Подключитесь снова и повторите попытку или выберите вариант для этой загрузки."
+
+#: bookbridgegr_delivery.lua
+msgid "Could not migrate the EPUB delivery preference to bookbridgeGR. Reconnect and retry."
+msgstr "Не удалось перенести настройку EPUB в bookbridgeGR. Подключитесь снова и повторите попытку."
+
+#: bookbridgegr_delivery.lua
+msgid "This server cannot confirm support for the requested EPUB variant. Reconnect to a compatible server and retry."
+msgstr "Сервер не может подтвердить поддержку запрошенного варианта EPUB. Подключитесь к совместимому серверу и повторите попытку."
+
+#: bookbridgegr_delivery.lua
+msgid "Could not save the EPUB delivery preference in bookbridgeGR. Reconnect and retry."
+msgstr "Не удалось сохранить настройку EPUB в bookbridgeGR. Подключитесь снова и повторите попытку."
+
+#: bookbridgegr_delivery.lua
+msgid "This server does not support a server default. Update bookbridgeGR first."
+msgstr "Этот сервер не поддерживает настройку по умолчанию. Сначала обновите bookbridgeGR."
+
+#: bookbridgegr_detail_data.lua
+msgid "Audiobook"
+msgstr "Аудиокнига"
+
+#: bookbridgegr_detail_data.lua
+msgid "Read-along edition"
+msgstr "Издание с синхронным чтением"
+
+#: bookbridgegr_detail_data.lua
+msgid "%1 file"
+msgstr "%1 файл"
+
+#: bookbridgegr_detail_data.lua
+msgid "Another edition"
+msgstr "Другое издание"
+
+#: bookbridgegr_detail_data.lua
+msgid "Main edition"
+msgstr "Основное издание"
+
+#: bookbridgegr_detail_data.lua
+msgid "Main file"
+msgstr "Основной файл"
+
+#: bookbridgegr_detail_data.lua
+msgid "Also available"
+msgstr "Также доступно"
+
+#: bookbridgegr_detail_data.lua
+msgid "Text only here; narration plays in bookbridgeGR"
+msgstr "Здесь только текст; озвучка воспроизводится в bookbridgeGR"
+
+#: bookbridgegr_detail_data.lua
+msgid "Text only; narration in bookbridgeGR"
+msgstr "Только текст; озвучка в bookbridgeGR"
+
+#: bookbridgegr_detail_data.lua
+msgid "audiobook"
+msgstr "аудиокнига"
+
+#: bookbridgegr_detail_data.lua
+msgid "audiobook, %1"
+msgstr "аудиокнига, %1"
+
+#: bookbridgegr_detail_data.lua
+msgid "%1 format"
+msgstr "%1 формат"
+
+#: bookbridgegr_detail_data.lua
+msgid "Not for KOReader: %1. In bookbridgeGR."
+msgstr "Не для KOReader: %1. Доступно в bookbridgeGR."
+
+#: bookbridgegr_detail_data.lua
+msgid "Not for KOReader: %1"
+msgstr "Не для KOReader: %1"
+
+#: bookbridgegr_detail_data.lua
+msgid "Not for KOReader"
+msgstr "Не для KOReader"
+
+#: bookbridgegr_detail_data.lua
+msgid "Similar books"
+msgstr "Похожие книги"
+
+#: bookbridgegr_detail_data.lua
+msgid "Book %1 of %2 · %3"
+msgstr "Книга %1 из %2 · %3"
+
+#: bookbridgegr_detail_data.lua
+msgid "Book %1 · %2"
+msgstr "Книга %1 · %2"
+
+#: bookbridgegr_detail_data.lua
+msgid "%1, %2 and %3 more"
+msgstr "%1, %2 и ещё %3"
+
+#: bookbridgegr_detail_data.lua
+msgid "%1 and %2 more"
+msgstr "%1 и ещё %2"
+
+#: bookbridgegr_detail_data.lua
+msgctxt "Book language"
+msgid "English"
+msgstr "Английский"
+
+#: bookbridgegr_detail_data.lua
+msgctxt "Book language"
+msgid "Japanese"
+msgstr "Японский"
+
+#: bookbridgegr_detail_data.lua
+msgctxt "Book language"
+msgid "French"
+msgstr "Французский"
+
+#: bookbridgegr_detail_data.lua
+msgctxt "Book language"
+msgid "German"
+msgstr "Немецкий"
+
+#: bookbridgegr_detail_data.lua
+msgctxt "Book language"
+msgid "Spanish"
+msgstr "Испанский"
+
+#: bookbridgegr_detail_data.lua
+msgctxt "Book language"
+msgid "Italian"
+msgstr "Итальянский"
+
+#: bookbridgegr_detail_data.lua
+msgctxt "Book language"
+msgid "Portuguese"
+msgstr "Португальский"
+
+#: bookbridgegr_detail_data.lua
+msgctxt "Book language"
+msgid "Dutch"
+msgstr "Нидерландский"
+
+#. TRANSLATORS: %1 is the day of the month, %2 the short month as it reads inside a date, %3 the year.
+#: bookbridgegr_detail_data.lua
+msgctxt "Day, month and year"
+msgid "%1 %2 %3"
+msgstr "%1 %2 %3"
+
+#: bookbridgegr_detail_data.lua
+msgid "ISBN"
+msgstr "ISBN"
+
+#: bookbridgegr_detail_data.lua
+msgid "Collection"
+msgstr "Коллекция"
+
+#: bookbridgegr_detail_data.lua
+msgid "Not downloaded"
+msgstr "Не скачано"
+
+#: bookbridgegr_detail_data.lua
+msgid "None"
+msgstr "Нет"
+
+#: bookbridgegr_detail_data.lua
+msgid "Readable file"
+msgstr "Читаемый файл"
+
+#: bookbridgegr_detail_data.lua
+msgid "Read again"
+msgstr "Прочитать снова"
+
+#: bookbridgegr_detail_data.lua bookbridgegr_list_pages.lua
+msgid "Continue"
+msgstr "Продолжить"
+
+#: bookbridgegr_detail_data.lua
+msgid "Audiobook only"
+msgstr "Только аудиокнига"
+
+#: bookbridgegr_detail_data.lua
+msgid "Audiobook · listen in bookbridgeGR"
+msgstr "Аудиокнига · слушать в bookbridgeGR"
+
+#: bookbridgegr_detail_data.lua
+msgid "No file KOReader can open"
+msgstr "Нет файла, который может открыть KOReader"
+
+#: bookbridgegr_detail_data.lua
+msgid "Unavailable"
+msgstr "Недоступно"
+
+#: bookbridgegr_detail_data.lua
+msgid "Download when online"
+msgstr "Скачать при подключении"
+
+#: bookbridgegr_detail_data.lua
+msgid "Download %1 · %2"
+msgstr "Скачать %1 · %2"
+
+#: bookbridgegr_detail_data.lua
+msgid "Download · %1"
+msgstr "Скачать · %1"
+
+#: bookbridgegr_detail_data.lua
+msgid "Download %1"
+msgstr "Скачать %1"
+
+#: bookbridgegr_detail_data.lua
+msgid "p. %1 of %2"
+msgstr "стр. %1 из %2"
+
+#: bookbridgegr_detail_data.lua
+msgid "%1 / 1 page"
+msgid_plural "%1 / %2 pages"
+msgstr[0] "%1 / %2 стр."
+msgstr[1] "%1 / %2 стр."
+msgstr[2] "%1 / %2 стр."
+msgstr[3] "%1 / %2 стр."
+
+#: bookbridgegr_detail_data.lua
+msgid "Previous"
+msgstr "Назад"
+
+#: bookbridgegr_detail_data.lua bookbridgegr_detail_view.lua
+msgctxt "Next book"
+msgid "Next"
+msgstr "Следующая"
+
+#: bookbridgegr_detail_data.lua
+msgid "1 page an hour"
+msgid_plural "%1 pages an hour"
+msgstr[0] "%1 страница в час"
+msgstr[1] "%1 страницы в час"
+msgstr[2] "%1 страниц в час"
+msgstr[3] "%1 страницы в час"
+
+#: bookbridgegr_detail_data.lua
+msgid "%1 p/h"
+msgstr "%1 стр./ч"
+
+#: bookbridgegr_detail_view.lua bookbridgegr_download_sheet.lua
+#: bookbridgegr_update_sheet.lua
+msgid "Downloading"
+msgstr "Загрузка"
+
+#: bookbridgegr_detail_view.lua bookbridgegr_list_pages.lua bookbridgegr_text_pages.lua
+msgid "Back"
+msgstr "Назад"
+
+#: bookbridgegr_detail_view.lua
+msgid "Changes sync when you're back."
+msgstr "Изменения синхронизируются после восстановления подключения."
+
+#: bookbridgegr_detail_view.lua
+msgid "Author unknown"
+msgstr "Автор неизвестен"
+
+#: bookbridgegr_detail_view.lua
+msgid "%1 over 1 day"
+msgid_plural "%1 over %2 days"
+msgstr[0] "%1 за %2 день"
+msgstr[1] "%1 за %2 дня"
+msgstr[2] "%1 за %2 дней"
+msgstr[3] "%1 за %2 дня"
+
+#: bookbridgegr_detail_view.lua
+msgid "Finished %1"
+msgstr "Завершено %1"
+
+#: bookbridgegr_detail_view.lua
+msgid "about %1 at your pace"
+msgstr "около %1 в вашем темпе"
+
+#: bookbridgegr_detail_view.lua
+msgid "about %1"
+msgstr "около %1"
+
+#: bookbridgegr_detail_view.lua
+msgid "1 page"
+msgid_plural "%1 pages"
+msgstr[0] "%1 стр."
+msgstr[1] "%1 стр."
+msgstr[2] "%1 стр."
+msgstr[3] "%1 стр."
+
+#: bookbridgegr_detail_view.lua bookbridgegr_list_pages.lua
+msgid "Not started"
+msgstr "Не начато"
+
+#: bookbridgegr_detail_view.lua
+msgid "Last read %1"
+msgstr "Последнее чтение: %1"
+
+#: bookbridgegr_detail_view.lua
+msgid "Finish %1, %2"
+msgstr "Завершено %1, %2"
+
+#: bookbridgegr_detail_view.lua
+msgid "Finish %1"
+msgstr "Завершить %1"
+
+#: bookbridgegr_detail_view.lua
+msgid "Done %1"
+msgstr "Готово: %1"
+
+#: bookbridgegr_detail_view.lua bookbridgegr_main_menu.lua
+msgid "This book"
+msgstr "Эта книга"
+
+#: bookbridgegr_detail_view.lua
+msgid "Next: Book %1, %2"
+msgstr "Далее: книга %1, %2"
+
+#: bookbridgegr_detail_view.lua bookbridgegr_list_data.lua bookbridgegr_list_pages.lua
+msgid "%1 of %2 read"
+msgstr "Прочитано %1 из %2"
+
+#: bookbridgegr_detail_view.lua
+msgid "%1: %2 of %3 read"
+msgstr "%1: прочитано %2 из %3"
+
+#: bookbridgegr_detail_view.lua
+msgid "Next: Book %1"
+msgstr "Далее: книга %1"
+
+#: bookbridgegr_detail_view.lua
+msgid "No description yet."
+msgstr "Описание пока отсутствует."
+
+#: bookbridgegr_detail_view.lua
+msgid "Needs Wi-Fi"
+msgstr "Нужен Wi-Fi"
+
+#: bookbridgegr_detail_view.lua
+msgid "Get"
+msgstr "Получить"
+
+#: bookbridgegr_detail_view.lua
+msgid "Also in bookbridgeGR"
+msgstr "Также в bookbridgeGR"
+
+#: bookbridgegr_detail_view.lua
+msgid "Read the full description"
+msgstr "Читать полное описание"
+
+#: bookbridgegr_detail_view.lua
+msgid "Read all"
+msgstr "Читать всё"
+
+#: bookbridgegr_detail_view.lua
+msgid "Genres and tags"
+msgstr "Жанры и теги"
+
+#: bookbridgegr_detail_view.lua
+msgid "Pace"
+msgstr "Темп"
+
+#: bookbridgegr_detail_view.lua
+msgid "Reading days"
+msgstr "Дней чтения"
+
+#: bookbridgegr_detail_view.lua
+msgid "Time read"
+msgstr "Время чтения"
+
+#: bookbridgegr_detail_view.lua
+msgid "Started"
+msgstr "Начато"
+
+#. TRANSLATORS: %1 is the time read, shown bold; %2 the number of reading days; %3 and %4 dates.
+#: bookbridgegr_detail_view.lua
+msgid "%1 over 1 day, finished %3"
+msgid_plural "%1 over %2 days, finished %3"
+msgstr[0] "%1 за %2 день, завершено %3"
+msgstr[1] "%1 за %2 дня, завершено %3"
+msgstr[2] "%1 за %2 дней, завершено %3"
+msgstr[3] "%1 за %2 дня, завершено %3"
+
+#: bookbridgegr_detail_view.lua
+msgid "%1 over 1 day since %3"
+msgid_plural "%1 over %2 days since %3"
+msgstr[0] "%1 за %2 день с %3"
+msgstr[1] "%1 за %2 дня с %3"
+msgstr[2] "%1 за %2 дней с %3"
+msgstr[3] "%1 за %2 дня с %3"
+
+#: bookbridgegr_detail_view.lua
+msgid "%1 over 1 day since %3, last read %4"
+msgid_plural "%1 over %2 days since %3, last read %4"
+msgstr[0] "%1 за %2 день с %3, последнее чтение %4"
+msgstr[1] "%1 за %2 дня с %3, последнее чтение %4"
+msgstr[2] "%1 за %2 дней с %3, последнее чтение %4"
+msgstr[3] "%1 за %2 дня с %3, последнее чтение %4"
+
+#: bookbridgegr_detail_view.lua
+msgid "1 highlight"
+msgid_plural "%1 highlights"
+msgstr[0] "%1 выделение"
+msgstr[1] "%1 выделения"
+msgstr[2] "%1 выделений"
+msgstr[3] "%1 выделения"
+
+#: bookbridgegr_detail_view.lua
+msgid "Your highlights"
+msgstr "Ваши выделения"
+
+#: bookbridgegr_detail_view.lua
+msgid "Your reading on this device"
+msgstr "Ваше чтение на этом устройстве"
+
+#: bookbridgegr_detail_view.lua
+msgid "Formats"
+msgstr "Форматы"
+
+#: bookbridgegr_detail_view.lua bookbridgegr_text_entry.lua
+msgid "Clear"
+msgstr "Очистить"
+
+#: bookbridgegr_detail_view.lua
+msgid "Tap a star"
+msgstr "Нажмите на звезду"
+
+#: bookbridgegr_detail_view.lua
+msgid "Your verdict"
+msgstr "Ваша оценка"
+
+#: bookbridgegr_detail_view.lua
+msgid "Rating"
+msgstr "Оценка"
+
+#: bookbridgegr_detail_view.lua
+msgid "Status"
+msgstr "Статус"
+
+#: bookbridgegr_detail_view.lua
+msgid "Book"
+msgstr "Книга"
+
+#: bookbridgegr_detail_view.lua
+msgid "More details"
+msgstr "Подробнее"
+
+#: bookbridgegr_diagnostics_page.lua bookbridgegr_settings_page.lua
+#: bookbridgegr_status_page.lua
+msgid "Testing…"
+msgstr "Проверка…"
+
+#: bookbridgegr_diagnostics_page.lua bookbridgegr_main_menu.lua
+#: bookbridgegr_settings_page.lua bookbridgegr_status_page.lua
+msgid "Connection works"
+msgstr "Соединение работает"
+
+#: bookbridgegr_diagnostics_page.lua
+msgid "Failed: %1"
+msgstr "Ошибка: %1"
+
+#: bookbridgegr_diagnostics_page.lua
+msgid "Rechecking…"
+msgstr "Повторная проверка…"
+
+#: bookbridgegr_diagnostics_page.lua bookbridgegr_settings_page.lua
+#: bookbridgegr_status_page.lua
+msgid "Done: every book was checked again"
+msgstr "Готово: все книги проверены повторно"
+
+#: bookbridgegr_diagnostics_page.lua bookbridgegr_settings_page.lua
+#: bookbridgegr_status_page.lua
+msgid "Could not recheck: %1"
+msgstr "Не удалось проверить повторно: %1"
+
+#: bookbridgegr_diagnostics_page.lua
+msgid "Run from here"
+msgstr "Запустить отсюда"
+
+#: bookbridgegr_diagnostics_page.lua bookbridgegr_settings_page.lua
+#: bookbridgegr_status_page.lua
+msgid "Everything the sync knows, for bug reports"
+msgstr "Все сведения синхронизации для сообщений об ошибках"
+
+#: bookbridgegr_diagnostics_page.lua bookbridgegr_settings_page.lua
+#: bookbridgegr_status_page.lua
+msgid "Technical details"
+msgstr "Технические сведения"
+
+#: bookbridgegr_dialog_ui.lua bookbridgegr_download_sheet.lua bookbridgegr_main_menu.lua
+#: bookbridgegr_signin_page.lua
+msgid "Cancel"
+msgstr "Отмена"
+
+#: bookbridgegr_dialog_ui.lua
+msgid "OK"
+msgstr "ОК"
+
+#: bookbridgegr_download_sheet.lua
+msgid "The ebook"
+msgstr "Электронная книга"
+
+#: bookbridgegr_download_sheet.lua
+msgid "The ebook, for Kobo"
+msgstr "Электронная книга для Kobo"
+
+#: bookbridgegr_download_sheet.lua
+msgid "Fixed pages"
+msgstr "Фиксированные страницы"
+
+#: bookbridgegr_download_sheet.lua
+msgid "The comic"
+msgstr "Комикс"
+
+#: bookbridgegr_download_sheet.lua
+msgid "Scanned pages"
+msgstr "Сканированные страницы"
+
+#: bookbridgegr_download_sheet.lua
+msgid "Read-along EPUB, text only"
+msgstr "EPUB с синхронным чтением, только текст"
+
+#: bookbridgegr_download_sheet.lua
+msgid "Narration taken out, %1"
+msgstr "Озвучка удалена, %1"
+
+#: bookbridgegr_download_sheet.lua
+msgid "Narration taken out, so it stays small"
+msgstr "Озвучка удалена, чтобы файл занимал меньше места"
+
+#: bookbridgegr_download_sheet.lua
+msgid "Read-along EPUB with narration"
+msgstr "EPUB с синхронным чтением и озвучкой"
+
+#: bookbridgegr_download_sheet.lua
+msgid "Includes the audio"
+msgstr "Включает аудио"
+
+#: bookbridgegr_download_sheet.lua
+msgid "Includes the audio, %1"
+msgstr "Включает аудио, %1"
+
+#: bookbridgegr_download_sheet.lua
+msgid "Edition"
+msgstr "Издание"
+
+#: bookbridgegr_download_sheet.lua
+msgid "Save to"
+msgstr "Сохранить в"
+
+#: bookbridgegr_download_sheet.lua
+msgid "File name"
+msgstr "Имя файла"
+
+#: bookbridgegr_download_sheet.lua bookbridgegr_settings_page.lua
+msgid "Replace"
+msgstr "Заменить"
+
+#: bookbridgegr_download_sheet.lua
+msgid "Replacing it can move your place and highlights. The old copy stays until the new one is complete."
+msgstr "Замена может изменить позицию и выделения. Старая копия сохраняется до завершения новой."
+
+#: bookbridgegr_download_sheet.lua bookbridgegr_sync_sheet.lua
+#: bookbridgegr_update_sheet.lua
+msgid "Starting…"
+msgstr "Запуск…"
+
+#: bookbridgegr_download_sheet.lua bookbridgegr_update_sheet.lua
+msgid "%1%"
+msgstr "%1%"
+
+#: bookbridgegr_download_sheet.lua
+msgid "Linked to bookbridgeGR, so your place and highlights sync."
+msgstr "Связано с bookbridgeGR, поэтому позиция и выделения синхронизируются."
+
+#: bookbridgegr_download_sheet.lua
+msgid "Saved, but not linked for sync yet. Open it, then use Sync now in the bookbridgeGR menu."
+msgstr "Сохранено, но ещё не связано для синхронизации. Откройте книгу и выберите «Синхронизировать сейчас» в меню bookbridgeGR."
+
+#: bookbridgegr_download_sheet.lua
+msgid "Saved to %1"
+msgstr "Сохранено в %1"
+
+#: bookbridgegr_download_sheet.lua
+msgid "The download did not finish"
+msgstr "Загрузка не завершена"
+
+#: bookbridgegr_download_sheet.lua bookbridgegr_update_sheet.lua
+msgid "Try again"
+msgstr "Повторить"
+
+#: bookbridgegr_download_sheet.lua bookbridgegr_update_sheet.lua
+msgid "Close"
+msgstr "Закрыть"
+
+#: bookbridgegr_download_sheet.lua
+msgid "Getting that edition…"
+msgstr "Получение этого издания…"
+
+#: bookbridgegr_download_sheet.lua
+msgid "Saved as .%1 in %2"
+msgstr "Сохранено как .%1 в %2"
+
+#: bookbridgegr_download_sheet.lua bookbridgegr_main_menu.lua
+msgid "Save"
+msgstr "Сохранить"
+
+#: bookbridgegr_highlight_diagnostics.lua bookbridgegr_main_menu.lua
+msgid "never"
+msgstr "никогда"
+
+#: bookbridgegr_highlight_diagnostics.lua
+msgid "%1 uploaded, %2 applied, %3 deleted, %4 failed, %5 skipped"
+msgstr "отправлено: %1, применено: %2, удалено: %3, ошибок: %4, пропущено: %5"
+
+#: bookbridgegr_highlight_diagnostics.lua
+msgid "%1, %2 not synced (different copy)"
+msgstr "%1, %2 не синхронизировано (другая копия)"
+
+#: bookbridgegr_highlight_diagnostics.lua bookbridgegr_main_menu.lua
+msgid "%1 at %2"
+msgstr "%1 в %2"
+
+#: bookbridgegr_highlight_diagnostics.lua bookbridgegr_highlight_summary.lua
+#: bookbridgegr_main_menu.lua
+msgid "none"
+msgstr "нет"
+
+#: bookbridgegr_highlight_diagnostics.lua
+msgid "%1 uploaded, %2 applied, %3 deleted, %4 failed"
+msgstr "отправлено: %1, применено: %2, удалено: %3, ошибок: %4"
+
+#: bookbridgegr_highlight_diagnostics.lua
+msgid "pending"
+msgstr "ожидает"
+
+#: bookbridgegr_highlight_diagnostics.lua
+msgid "two-way sync off"
+msgstr "двусторонняя синхронизация выключена"
+
+#: bookbridgegr_highlight_diagnostics.lua
+msgid "no reader book"
+msgstr "нет книги в читалке"
+
+#: bookbridgegr_highlight_diagnostics.lua
+msgid "not synced: this copy differs from bookbridgeGR's file"
+msgstr "не синхронизировано: копия отличается от файла bookbridgeGR"
+
+#: bookbridgegr_highlight_diagnostics.lua
+msgid "matched, sync scheduled"
+msgstr "сопоставлено, синхронизация запланирована"
+
+#: bookbridgegr_highlight_diagnostics.lua
+msgid "unmatched, retrying match"
+msgstr "не сопоставлено, повторное сопоставление"
+
+#: bookbridgegr_highlight_diagnostics.lua
+msgid "unmatched, sync scheduled"
+msgstr "не сопоставлено, синхронизация запланирована"
+
+#: bookbridgegr_highlight_diagnostics.lua
+msgid "matched, idle"
+msgstr "сопоставлено, ожидание"
+
+#: bookbridgegr_highlight_diagnostics.lua
+msgid "unmatched, skipped"
+msgstr "не сопоставлено, пропущено"
+
+#: bookbridgegr_highlight_diagnostics.lua
+msgid "unmatched, idle"
+msgstr "не сопоставлено, ожидание"
+
+#: bookbridgegr_highlight_summary.lua
+msgid "Failed: %1. Skipped: %2."
+msgstr "Ошибок: %1. Пропущено: %2."
+
+#: bookbridgegr_highlight_summary.lua
+msgid "Bookmarks: %1 uploaded, %2 applied, %3 deleted."
+msgstr "Закладки: отправлено - %1, применено - %2, удалено - %3."
+
+#: bookbridgegr_highlight_summary.lua
+msgid "Bookmarks failed: %1."
+msgstr "Ошибок закладок: %1."
+
+#: bookbridgegr_highlight_summary.lua
+msgid "%1 closed book(s) updated."
+msgstr "Обновлено закрытых книг: %1."
+
+#: bookbridgegr_highlight_summary.lua
+msgid "%1 book(s) skipped: the copy on this device is a different file from the one in bookbridgeGR."
+msgstr "Пропущено книг: %1. Копия на устройстве отличается от файла в bookbridgeGR."
+
+#: bookbridgegr_list_data.lua
+msgid "with audio"
+msgstr "с аудио"
+
+#: bookbridgegr_list_data.lua
+msgctxt "Read status"
+msgid "rereading"
+msgstr "перечитываю"
+
+#: bookbridgegr_list_data.lua
+msgid "%1 and others"
+msgstr "%1 и другие"
+
+#: bookbridgegr_list_data.lua
+msgid "All %1 read"
+msgstr "Все: %1 прочитано"
+
+#: bookbridgegr_list_data.lua
+msgctxt "Percent read"
+msgid "%1 read"
+msgstr "%1 прочитано"
+
+#: bookbridgegr_list_data.lua
+msgid "all %1"
+msgstr "все: %1"
+
+#: bookbridgegr_list_data.lua
+msgctxt "Books read"
+msgid "read"
+msgstr "прочитано"
+
+#: bookbridgegr_list_data.lua bookbridgegr_list_pages.lua
+msgid "%1 reading"
+msgstr "Читают: %1"
+
+#: bookbridgegr_list_data.lua
+msgid "Reading %1 of %2"
+msgstr "Чтение %1 из %2"
+
+#: bookbridgegr_list_data.lua bookbridgegr_list_pages.lua
+msgid "%1 read"
+msgstr "Прочитано: %1"
+
+#: bookbridgegr_list_pages.lua
+msgid "%1 in progress"
+msgstr "В процессе: %1"
+
+#: bookbridgegr_list_pages.lua
+msgid "Up next"
+msgstr "Далее"
+
+#: bookbridgegr_list_pages.lua
+msgid "Up next · Book %1"
+msgstr "Далее · книга %1"
+
+#: bookbridgegr_list_pages.lua
+msgid "Start book"
+msgstr "Начать книгу"
+
+#: bookbridgegr_list_pages.lua
+msgid "Start book %1"
+msgstr "Начать книгу %1"
+
+#: bookbridgegr_list_pages.lua
+msgid "Reading order"
+msgstr "Порядок чтения"
+
+#: bookbridgegr_list_pages.lua
+msgid "%1 on this device"
+msgstr "%1 на этом устройстве"
+
+#: bookbridgegr_list_pages.lua
+msgid "None on this device yet"
+msgstr "На устройстве пока ничего нет"
+
+#: bookbridgegr_list_pages.lua
+msgid "Born %1"
+msgstr "Родился: %1"
+
+#: bookbridgegr_list_pages.lua
+msgid "born %1"
+msgstr "родился: %1"
+
+#: bookbridgegr_list_pages.lua
+msgid "Download all %1"
+msgstr "Скачать все: %1"
+
+#: bookbridgegr_list_pages.lua
+msgid "Full bio"
+msgstr "Полная биография"
+
+#: bookbridgegr_list_pages.lua
+msgid "Everything %1"
+msgstr "Всё: %1"
+
+#: bookbridgegr_list_pages.lua
+msgid "Authors %1"
+msgstr "Авторы: %1"
+
+#: bookbridgegr_list_pages.lua
+msgid "Series %1"
+msgstr "Серии: %1"
+
+#: bookbridgegr_list_pages.lua
+msgid "Books %1"
+msgstr "Книги: %1"
+
+#: bookbridgegr_list_pages.lua
+msgid "Check the spelling, or try fewer or different words."
+msgstr "Проверьте написание или попробуйте меньшее число других слов."
+
+#: bookbridgegr_list_pages.lua
+msgid "Sort by"
+msgstr "Сортировать по"
+
+#: bookbridgegr_list_pages.lua
+msgid "Show"
+msgstr "Показывать"
+
+#: bookbridgegr_list_pages.lua
+msgid "Reset to defaults"
+msgstr "Сбросить настройки"
+
+#: bookbridgegr_list_pages.lua
+msgid "Saved for every list"
+msgstr "Сохранено для всех списков"
+
+#: bookbridgegr_list_pages.lua
+msgid "Jump to"
+msgstr "Перейти к"
+
+#: bookbridgegr_list_view.lua
+msgid "Page %1"
+msgstr "Страница %1"
+
+#: bookbridgegr_list_view.lua
+msgid "reading"
+msgstr "читается"
+
+#: bookbridgegr_list_view.lua
+msgid "Updates as books change"
+msgstr "Обновляется при изменении книг"
+
+#. TRANSLATORS: how many items are selected; %1 is the count, shown bold.
+#: bookbridgegr_list_view.lua
+msgid "%1 selected"
+msgid_plural "%1 selected"
+msgstr[0] "Выбрано: %1"
+msgstr[1] "Выбрано: %1"
+msgstr[2] "Выбрано: %1"
+msgstr[3] "Выбрано: %1"
+
+#: bookbridgegr_list_view.lua
+msgid "of %1"
+msgstr "из %1"
+
+#: bookbridgegr_list_view.lua
+msgid "First"
+msgstr "Первая"
+
+#: bookbridgegr_list_view.lua
+msgid "Last"
+msgstr "Последняя"
+
+#: bookbridgegr_main_menu.lua bookbridgegr_settings_page.lua
+msgid "Off"
+msgstr "Выкл."
+
+#: bookbridgegr_main_menu.lua
+msgid "On"
+msgstr "Вкл."
+
+#: bookbridgegr_main_menu.lua bookbridgegr_update_sheet.lua
+msgid "unknown"
+msgstr "неизвестно"
+
+#: bookbridgegr_main_menu.lua
+msgid "%1, %2 string"
+msgid_plural "%1, %2 strings"
+msgstr[0] "%1, %2 строка"
+msgstr[1] "%1, %2 строки"
+msgstr[2] "%1, %2 строк"
+msgstr[3] "%1, %2 строки"
+
+#: bookbridgegr_main_menu.lua
+msgid "English"
+msgstr "Английский"
+
+#. TRANSLATORS: %1 is KOReader's language code, such as de or pt_BR.
+#: bookbridgegr_main_menu.lua
+msgid "%1, no plugin translation"
+msgstr "%1, нет перевода плагина"
+
+#: bookbridgegr_main_menu.lua
+msgid "Device ID"
+msgstr "ID устройства"
+
+#: bookbridgegr_main_menu.lua
+msgid "Plugin"
+msgstr "Плагин"
+
+#: bookbridgegr_main_menu.lua
+msgid "Latest plugin"
+msgstr "Последняя версия плагина"
+
+#: bookbridgegr_main_menu.lua bookbridgegr_settings_page.lua
+msgid "Account"
+msgstr "Учётная запись"
+
+#: bookbridgegr_main_menu.lua bookbridgegr_settings_page.lua
+#: bookbridgegr_signin_page.lua
+msgid "Server"
+msgstr "Сервер"
+
+#: bookbridgegr_main_menu.lua
+msgid "not set"
+msgstr "не задано"
+
+#: bookbridgegr_main_menu.lua bookbridgegr_signin_page.lua
+msgid "Username"
+msgstr "Имя пользователя"
+
+#: bookbridgegr_main_menu.lua
+msgid "Login"
+msgstr "Вход"
+
+#: bookbridgegr_main_menu.lua
+msgid "configured"
+msgstr "настроено"
+
+#: bookbridgegr_main_menu.lua
+msgid "not configured"
+msgstr "не настроено"
+
+#: bookbridgegr_main_menu.lua
+msgid "Last error"
+msgstr "Последняя ошибка"
+
+#: bookbridgegr_main_menu.lua
+msgid "Last results"
+msgstr "Последние результаты"
+
+#: bookbridgegr_main_menu.lua bookbridgegr_settings_page.lua
+#: bookbridgegr_status_page.lua
+msgid "Test connection"
+msgstr "Проверить соединение"
+
+#: bookbridgegr_main_menu.lua
+msgid "Last sync"
+msgstr "Последняя синхронизация"
+
+#: bookbridgegr_main_menu.lua
+msgid "Last sweep"
+msgstr "Последная проверка"
+
+#: bookbridgegr_main_menu.lua
+msgid "Matched local books"
+msgstr "Сопоставленные локальные книги"
+
+#: bookbridgegr_main_menu.lua
+msgid "Unmatched local books"
+msgstr "Несопоставленные локальные книги"
+
+#: bookbridgegr_main_menu.lua
+msgid "Auto sync"
+msgstr "Автосинхронизация"
+
+#: bookbridgegr_main_menu.lua bookbridgegr_settings_page.lua
+msgid "Two-way highlights & bookmarks"
+msgstr "Двусторонняя синхронизация цитат и закладок"
+
+#: bookbridgegr_main_menu.lua
+msgid "Skip offline auto-sync"
+msgstr "Не выполнять автосинхронизацию офлайн"
+
+#: bookbridgegr_main_menu.lua
+msgid "Current sync"
+msgstr "Текущая синхронизация"
+
+#: bookbridgegr_main_menu.lua
+msgid "Current sync started"
+msgstr "Текущая синхронизация начата"
+
+#: bookbridgegr_main_menu.lua
+msgid "Next sync"
+msgstr "Следующая синхронизация"
+
+#: bookbridgegr_main_menu.lua
+msgid "Pending syncs"
+msgstr "Ожидающие синхронизации"
+
+#: bookbridgegr_main_menu.lua
+msgid "Pending lifecycle syncs"
+msgstr "Ожидающие фоновые синхронизации"
+
+#: bookbridgegr_main_menu.lua
+msgid "Parked lifecycle syncs"
+msgstr "Приостановленные фоновые синхронизации"
+
+#: bookbridgegr_main_menu.lua
+msgid "Lifecycle sync storage"
+msgstr "Хранилище фоновой синхронизации"
+
+#: bookbridgegr_main_menu.lua bookbridgegr_text_pages.lua
+msgid "Highlights"
+msgstr "Выделения"
+
+#: bookbridgegr_main_menu.lua
+msgid "Open highlights"
+msgstr "Открытые выделения"
+
+#: bookbridgegr_main_menu.lua
+msgid "Highlight apply retry"
+msgstr "Повтор применения выделений"
+
+#: bookbridgegr_main_menu.lua
+msgid "Last highlight sync"
+msgstr "Последняя синхронизация выделений"
+
+#: bookbridgegr_main_menu.lua
+msgid "Last bookmark sync"
+msgstr "Последняя синхронизация закладок"
+
+#: bookbridgegr_main_menu.lua
+msgid "Retry highlight sync"
+msgstr "Повторить синхронизацию выделений"
+
+#: bookbridgegr_main_menu.lua
+msgid "Retry open-book match"
+msgstr "Повторить сопоставление открытой книги"
+
+#: bookbridgegr_main_menu.lua
+msgid "Recheck all book matches"
+msgstr "Повторно проверить все сопоставления книг"
+
+#: bookbridgegr_main_menu.lua bookbridgegr_settings_page.lua
+msgid "Check for update"
+msgstr "Проверить обновления"
+
+#: bookbridgegr_main_menu.lua
+msgid "Run"
+msgstr "Запустить"
+
+#: bookbridgegr_main_menu.lua
+msgid "Set the bookbridgeGR server address first."
+msgstr "Сначала укажите адрес сервера bookbridgeGR."
+
+#: bookbridgegr_main_menu.lua
+msgid "No server address"
+msgstr "Адрес сервера не указан"
+
+#: bookbridgegr_main_menu.lua bookbridgegr_menu_sheet.lua bookbridgegr_settings_page.lua
+#: bookbridgegr_status_page.lua
+msgid "Not signed in"
+msgstr "Вход не выполнен"
+
+#: bookbridgegr_main_menu.lua
+msgid "Testing the connection…"
+msgstr "Проверка соединения…"
+
+#: bookbridgegr_main_menu.lua bookbridgegr_settings_page.lua
+msgid "Connection failed: %1"
+msgstr "Не удалось подключиться: %1"
+
+#: bookbridgegr_main_menu.lua
+msgid "Not reachable"
+msgstr "Недоступен"
+
+#: bookbridgegr_main_menu.lua bookbridgegr_menu_sheet.lua bookbridgegr_settings_page.lua
+msgid "Settings"
+msgstr "Настройки"
+
+#: bookbridgegr_main_menu.lua
+msgid "Stopped"
+msgstr "Остановлено"
+
+#: bookbridgegr_main_menu.lua
+msgid "Another sync is running"
+msgstr "Другая синхронизация уже выполняется"
+
+#: bookbridgegr_main_menu.lua
+msgid "Not in your bookbridgeGR library"
+msgstr "Книги нет в вашей библиотеке bookbridgeGR"
+
+#: bookbridgegr_main_menu.lua
+msgid "Could not read this book"
+msgstr "Не удалось прочитать данные книги"
+
+#: bookbridgegr_main_menu.lua
+msgid "Stop syncing?"
+msgstr "Остановить синхронизацию?"
+
+#: bookbridgegr_main_menu.lua
+msgid "What has synced so far is kept. The rest syncs next time."
+msgstr "Синхронизированные данные сохранены. Остальное синхронизируется в следующий раз."
+
+#: bookbridgegr_main_menu.lua
+msgid "Stop"
+msgstr "Остановить"
+
+#: bookbridgegr_main_menu.lua bookbridgegr_sweep.lua
+msgid "Rechecking"
+msgstr "Повторная проверка"
+
+#: bookbridgegr_main_menu.lua bookbridgegr_menu_sheet.lua bookbridgegr_sweep.lua
+msgid "Starting"
+msgstr "Запуск"
+
+#: bookbridgegr_main_menu.lua
+msgid "Sync stopped: %1"
+msgstr "Синхронизация остановлена: %1"
+
+#: bookbridgegr_main_menu.lua bookbridgegr_sweep.lua
+msgid "Books rechecked"
+msgstr "Книги проверены повторно"
+
+#: bookbridgegr_main_menu.lua bookbridgegr_sweep.lua
+msgid "Library synced"
+msgstr "Библиотека синхронизирована"
+
+#: bookbridgegr_main_menu.lua
+msgid "Turn on KOReader's Gestures plugin first: Settings, Taps and gestures."
+msgstr "Сначала включите плагин жестов KOReader: Настройки, Нажатия и жесты."
+
+#: bookbridgegr_main_menu.lua bookbridgegr_signin_page.lua
+msgid "Server address"
+msgstr "Адрес сервера"
+
+#: bookbridgegr_main_menu.lua bookbridgegr_signin_page.lua
+msgid "Enter a valid http:// or https:// server address."
+msgstr "Введите корректный адрес сервера с http:// или https://."
+
+#: bookbridgegr_main_menu.lua bookbridgegr_signin_page.lua
+msgid "The address you open bookbridgeGR at in a browser."
+msgstr "Адрес, по которому bookbridgeGR открывается в браузере."
+
+#: bookbridgegr_main_menu.lua
+msgid "Server set to %1"
+msgstr "Сервер установлен: %1"
+
+#: bookbridgegr_main_menu.lua
+msgid "Logged in to bookbridgeGR."
+msgstr "Вход в bookbridgeGR выполнен."
+
+#: bookbridgegr_main_menu.lua
+msgid "Login failed. Create or check your KOReader credentials in bookbridgeGR web settings."
+msgstr "Не удалось войти. Создайте или проверьте данные KOReader в веб-настройках bookbridgeGR."
+
+#: bookbridgegr_main_menu.lua
+msgid "Signed in to bookbridgeGR"
+msgstr "Вход в bookbridgeGR выполнен"
+
+#: bookbridgegr_menu_sheet.lua
+msgid "This list"
+msgstr "Этот список"
+
+#: bookbridgegr_menu_sheet.lua
+msgid "Here"
+msgstr "Здесь"
+
+#: bookbridgegr_menu_sheet.lua
+msgid ", changes saved here"
+msgstr ", изменения сохраняются здесь"
+
+#: bookbridgegr_menu_sheet.lua
+msgid "Just now"
+msgstr "Только что"
+
+#: bookbridgegr_menu_sheet.lua
+msgid "1 waiting"
+msgid_plural "%1 waiting"
+msgstr[0] "Ожидают: %1"
+msgstr[1] "Ожидают: %1"
+msgstr[2] "Ожидают: %1"
+msgstr[3] "Ожидают: %1"
+
+#: bookbridgegr_menu_sheet.lua
+msgid "Wi-Fi is off"
+msgstr "Wi-Fi выключен"
+
+#: bookbridgegr_menu_sheet.lua
+msgid "Nothing waiting"
+msgstr "Ничего не ожидает"
+
+#. TRANSLATORS: title of the sync tile at the top of the menu, which is narrow: keep it short, a noun is fine.
+#: bookbridgegr_menu_sheet.lua
+msgctxt "Menu tile"
+msgid "Sync now"
+msgstr "Синхронизация"
+
+#: bookbridgegr_menu_sheet.lua
+msgid "Customize"
+msgstr "Настроить"
+
+#: bookbridgegr_menu_sheet.lua
+msgid "Edit Home"
+msgstr "Изменить главную"
+
+#: bookbridgegr_menu_sheet.lua
+msgid "Your board"
+msgstr "Ваша доска"
+
+#: bookbridgegr_menu_sheet.lua
+msgid "Back to book"
+msgstr "Вернуться к книге"
+
+#: bookbridgegr_menu_sheet.lua
+msgid "Files"
+msgstr "Файлы"
+
+#: bookbridgegr_menu_sheet.lua
+msgid "File browser"
+msgstr "Файловый браузер"
+
+#: bookbridgegr_menu_sheet.lua
+msgid "Close this book and open KOReader files"
+msgstr "Закрыть книгу и открыть файлы KOReader"
+
+#: bookbridgegr_menu_sheet.lua
+msgid "Sort, filter and view"
+msgstr "Сортировка, фильтр и вид"
+
+#: bookbridgegr_menu_sheet.lua
+msgid "Opening, sync, Home, downloads"
+msgstr "Открытие, синхронизация, главная, загрузки"
+
+#: bookbridgegr_menu_sheet.lua bookbridgegr_status_page.lua
+msgid "1 change waiting to send"
+msgid_plural "%1 changes waiting to send"
+msgstr[0] "Ожидают отправки изменений: %1"
+msgstr[1] "Ожидают отправки изменений: %1"
+msgstr[2] "Ожидают отправки изменений: %1"
+msgstr[3] "Ожидают отправки изменений: %1"
+
+#: bookbridgegr_menu_sheet.lua bookbridgegr_settings_page.lua
+#: bookbridgegr_status_page.lua
+msgid "The last sync did not finish"
+msgstr "Последняя синхронизация не завершилась"
+
+#: bookbridgegr_menu_sheet.lua bookbridgegr_settings_page.lua
+msgid "All synced"
+msgstr "Всё синхронизировано"
+
+#: bookbridgegr_menu_sheet.lua bookbridgegr_settings_page.lua
+#: bookbridgegr_status_page.lua
+msgid "Not synced yet"
+msgstr "Ещё не синхронизировано"
+
+#: bookbridgegr_menu_sheet.lua
+msgid "Help & about"
+msgstr "Помощь и сведения"
+
+#: bookbridgegr_menu_sheet.lua bookbridgegr_settings_page.lua
+msgid "Version %1"
+msgstr "Версия %1"
+
+#: bookbridgegr_menu_sheet.lua bookbridgegr_settings_page.lua
+msgid "Version %1 is ready"
+msgstr "Версия %1 готова"
+
+#: bookbridgegr_menu_sheet.lua
+msgid "Update"
+msgstr "Обновить"
+
+#: bookbridgegr_menu_sheet.lua bookbridgegr_update_sheet.lua
+msgid "bookbridgeGR %1 is ready"
+msgstr "bookbridgeGR %1 готов к установке"
+
+#: bookbridgegr_menu_sheet.lua
+msgid "Takes a few seconds, then KOReader restarts"
+msgstr "Займёт несколько секунд, затем KOReader перезапустится"
+
+#: bookbridgegr_menu_sheet.lua
+msgid "Go to"
+msgstr "Перейти"
+
+#: bookbridgegr_progress_sync.lua
+msgid "Could not sync progress with bookbridgeGR"
+msgstr "Не удалось синхронизировать прогресс с bookbridgeGR"
+
+#: bookbridgegr_progress_sync.lua
+msgid "Now at %1, from %2"
+msgstr "Текущая позиция: %1, было: %2"
+
+#: bookbridgegr_progress_sync.lua
+msgid "Now at %1"
+msgstr "Текущая позиция: %1"
+
+#: bookbridgegr_progress_sync.lua main.lua
+msgid "No book is open"
+msgstr "Книга не открыта"
+
+#: bookbridgegr_progress_sync.lua main.lua
+msgid "The open book changed. Sync again"
+msgstr "Открытая книга изменилась. Синхронизируйте снова"
+
+#: bookbridgegr_progress_sync.lua
+msgid "Could not check bookbridgeGR's position"
+msgstr "Не удалось проверить позицию в bookbridgeGR"
+
+#: bookbridgegr_progress_sync.lua
+msgid "Kept your place. bookbridgeGR is further ahead."
+msgstr "Ваша позиция сохранена. В bookbridgeGR вы читали дальше."
+
+#: bookbridgegr_progress_sync.lua
+msgid "Progress sent to bookbridgeGR"
+msgstr "Прогресс отправлен в bookbridgeGR"
+
+#: bookbridgegr_progress_sync.lua
+msgid "bookbridgeGR has no position for this book yet"
+msgstr "В bookbridgeGR для этой книги пока нет позиции"
+
+#: bookbridgegr_progress_sync.lua
+msgid "Already in sync"
+msgstr "Уже синхронизировано"
+
+#: bookbridgegr_progress_sync.lua
+msgid "Not available"
+msgstr "Недоступно"
+
+#: bookbridgegr_progress_sync.lua
+msgid "Never"
+msgstr "Никогда"
+
+#: bookbridgegr_settings_page.lua
+msgid "no shortcut"
+msgstr "нет быстрого доступа"
+
+#: bookbridgegr_settings_page.lua
+msgid "At startup"
+msgstr "При запуске"
+
+#: bookbridgegr_settings_page.lua
+msgid "bookbridgeGR is home"
+msgstr "bookbridgeGR - главная"
+
+#: bookbridgegr_settings_page.lua
+msgid "File browser first"
+msgstr "Сначала файловый браузер"
+
+#: bookbridgegr_settings_page.lua
+msgid "Automatic"
+msgstr "Автоматически"
+
+#: bookbridgegr_settings_page.lua
+msgid "By hand"
+msgstr "Вручную"
+
+#: bookbridgegr_settings_page.lua
+msgid "ask before jumping"
+msgstr "спрашивать перед переходом"
+
+#: bookbridgegr_settings_page.lua
+msgid "jump to newer"
+msgstr "перейти к более новой"
+
+#: bookbridgegr_settings_page.lua
+msgid "stay put"
+msgstr "оставаться на месте"
+
+#: bookbridgegr_settings_page.lua
+msgid "%1 layout, %2 size"
+msgstr "Раскладка: %1, размер: %2"
+
+#: bookbridgegr_settings_page.lua
+msgid "Opening bookbridgeGR"
+msgstr "Открытие bookbridgeGR"
+
+#: bookbridgegr_settings_page.lua
+msgid "Downloads"
+msgstr "Загрузки"
+
+#: bookbridgegr_settings_page.lua
+msgid "About & updates"
+msgstr "О программе и обновлениях"
+
+#: bookbridgegr_settings_page.lua
+msgid "Shortcut"
+msgstr "Быстрый доступ"
+
+#: bookbridgegr_settings_page.lua
+msgid "1 change waiting"
+msgid_plural "%1 changes waiting"
+msgstr[0] "Ожидают изменений: %1"
+msgstr[1] "Ожидают изменений: %1"
+msgstr[2] "Ожидают изменений: %1"
+msgstr[3] "Ожидают изменений: %1"
+
+#: bookbridgegr_settings_page.lua
+msgid "Help"
+msgstr "Помощь"
+
+#: bookbridgegr_settings_page.lua
+msgid "Open bookbridgeGR from the menu bar or your shortcut"
+msgstr "Открывать bookbridgeGR из меню или быстрым доступом"
+
+#: bookbridgegr_settings_page.lua
+msgid "Show the file browser"
+msgstr "Показывать файловый браузер"
+
+#: bookbridgegr_settings_page.lua
+msgid "Once, when KOReader starts"
+msgstr "Один раз при запуске KOReader"
+
+#: bookbridgegr_settings_page.lua
+msgid "At startup, and whenever you close a book"
+msgstr "При запуске и после закрытия книги"
+
+#: bookbridgegr_settings_page.lua
+msgid "Make bookbridgeGR home"
+msgstr "Сделать bookbridgeGR главной"
+
+#: bookbridgegr_settings_page.lua
+msgid "This device has no touchscreen. KOReader's keyboard shortcuts can open bookbridgeGR: its action is \"bookbridgeGR: open\"."
+msgstr "На этом устройстве нет сенсорного экрана. Открывать bookbridgeGR можно сочетаниями клавиш KOReader: действие «bookbridgeGR: открыть»."
+
+#: bookbridgegr_settings_page.lua
+msgid "Change"
+msgstr "Изменить"
+
+#: bookbridgegr_settings_page.lua
+msgid "Pick one"
+msgstr "Выбрать"
+
+#: bookbridgegr_settings_page.lua
+msgid "Opens bookbridgeGR from any book"
+msgstr "Открывает bookbridgeGR из любой книги"
+
+#: bookbridgegr_settings_page.lua
+msgid "Opens bookbridgeGR from the file browser and from any book"
+msgstr "Открывает bookbridgeGR из файлового браузера и любой книги"
+
+#: bookbridgegr_settings_page.lua
+msgid "Pick a gesture to open bookbridgeGR"
+msgstr "Выберите жест для открытия bookbridgeGR"
+
+#: bookbridgegr_settings_page.lua
+msgid "No shortcut"
+msgstr "Быстрый доступ не задан"
+
+#: bookbridgegr_settings_page.lua
+msgid "bookbridgeGR in the menu bar"
+msgstr "bookbridgeGR в меню"
+
+#: bookbridgegr_settings_page.lua
+msgid "One tap from KOReader's top menu"
+msgstr "Одно нажатие в верхнем меню KOReader"
+
+#: bookbridgegr_settings_page.lua
+msgid "Only under Tools in KOReader's menu"
+msgstr "Только в разделе Инструменты меню KOReader"
+
+#: bookbridgegr_settings_page.lua
+msgid "When KOReader starts"
+msgstr "При запуске KOReader"
+
+#: bookbridgegr_settings_page.lua
+msgid "KOReader menu bar"
+msgstr "Меню KOReader"
+
+#: bookbridgegr_settings_page.lua
+msgid "Pull when a book opens, push when it closes and on sleep"
+msgstr "Получать данные при открытии книги, отправлять при закрытии и переходе в сон"
+
+#: bookbridgegr_settings_page.lua
+msgid "Every few page turns"
+msgstr "Через несколько перелистываний"
+
+#: bookbridgegr_settings_page.lua
+msgid "Push while reading"
+msgstr "Отправлять во время чтения"
+
+#: bookbridgegr_settings_page.lua
+msgid "pages"
+msgstr "стр."
+
+#: bookbridgegr_settings_page.lua
+msgid "Never wake Wi-Fi just to sync"
+msgstr "Не включать Wi-Fi только ради синхронизации"
+
+#: bookbridgegr_settings_page.lua
+msgid "Skip when offline"
+msgstr "Не синхронизировать офлайн"
+
+#: bookbridgegr_settings_page.lua
+msgid "Bring marks made elsewhere to this device"
+msgstr "Переносить отметки с других устройств"
+
+#: bookbridgegr_settings_page.lua
+msgid "Jump"
+msgstr "Перейти"
+
+#: bookbridgegr_settings_page.lua
+msgid "Stay"
+msgstr "Остаться"
+
+#: bookbridgegr_settings_page.lua
+msgid "bookbridgeGR is ahead"
+msgstr "bookbridgeGR впереди"
+
+#: bookbridgegr_settings_page.lua
+msgid "Read further elsewhere"
+msgstr "Читать дальше на другом устройстве"
+
+#: bookbridgegr_settings_page.lua
+msgid "bookbridgeGR is behind"
+msgstr "bookbridgeGR отстаёт"
+
+#: bookbridgegr_settings_page.lua
+msgid "This device read further"
+msgstr "На этом устройстве прочитано дальше"
+
+#: bookbridgegr_settings_page.lua
+msgid "Read further on another device"
+msgstr "Читать дальше на другом устройстве"
+
+#: bookbridgegr_settings_page.lua
+msgid "bookbridgeGR is further behind"
+msgstr "bookbridgeGR отстаёт ещё сильнее"
+
+#: bookbridgegr_settings_page.lua
+msgid "When positions differ"
+msgstr "Если позиции различаются"
+
+#: bookbridgegr_settings_page.lua
+msgid "Customize Home"
+msgstr "Настроить главную"
+
+#: bookbridgegr_settings_page.lua
+msgid "Move, resize, add and remove widgets"
+msgstr "Перемещайте, изменяйте размер, добавляйте и удаляйте виджеты"
+
+#: bookbridgegr_settings_page.lua
+msgid "Opens the book when it is on this device"
+msgstr "Открывает книгу, если она находится на устройстве"
+
+#: bookbridgegr_settings_page.lua
+msgid "Shows the book's details"
+msgstr "Показывает сведения о книге"
+
+#: bookbridgegr_settings_page.lua
+msgid "Tap Continue reading"
+msgstr "Нажмите «Читаю сейчас»"
+
+#: bookbridgegr_settings_page.lua
+msgid "Ink"
+msgstr "Чернила"
+
+#: bookbridgegr_settings_page.lua
+msgid "Outline"
+msgstr "Контур"
+
+#: bookbridgegr_settings_page.lua
+msgid "Soft"
+msgstr "Мягкий"
+
+#: bookbridgegr_settings_page.lua
+msgid "Accents"
+msgstr "Акценты"
+
+#: bookbridgegr_settings_page.lua
+msgid "Tinted"
+msgstr "Тонированный"
+
+#: bookbridgegr_settings_page.lua
+msgid "Colour"
+msgstr "Цвет"
+
+#: bookbridgegr_settings_page.lua
+msgid "Replaces your pages with a starter set"
+msgstr "Заменяет страницы начальным набором"
+
+#: bookbridgegr_settings_page.lua
+msgid "Starting layout"
+msgstr "Начальная раскладка"
+
+#: bookbridgegr_settings_page.lua
+msgid "Tile style"
+msgstr "Стиль плиток"
+
+#: bookbridgegr_settings_page.lua
+msgid "Interface size"
+msgstr "Размер интерфейса"
+
+#: bookbridgegr_settings_page.lua
+msgid "Text and controls across bookbridgeGR"
+msgstr "Текст и элементы управления bookbridgeGR"
+
+#: bookbridgegr_settings_page.lua
+msgid "Back to the starting layout and outline tiles"
+msgstr "Вернуться к исходной раскладке и контурным плиткам"
+
+#: bookbridgegr_settings_page.lua
+msgid "Reset Home"
+msgstr "Сбросить главную"
+
+#: bookbridgegr_settings_page.lua
+msgid "Look"
+msgstr "Вид"
+
+#: bookbridgegr_settings_page.lua
+msgid "Download folder"
+msgstr "Папка загрузок"
+
+#: bookbridgegr_settings_page.lua
+msgid "Books you download from bookbridgeGR are saved here. KOReader uses the same folder for its own downloads."
+msgstr "Книги, скачанные из bookbridgeGR, сохраняются здесь. KOReader использует эту же папку для собственных загрузок."
+
+#: bookbridgegr_settings_page.lua
+msgid "Not set"
+msgstr "Не задано"
+
+#: bookbridgegr_settings_page.lua
+msgid "Nobody"
+msgstr "Нет пользователя"
+
+#: bookbridgegr_settings_page.lua
+msgid "Signed in as"
+msgstr "Выполнен вход как"
+
+#: bookbridgegr_settings_page.lua
+msgid "Sign out"
+msgstr "Выйти"
+
+#: bookbridgegr_settings_page.lua
+msgid "This device stops syncing until you sign in again"
+msgstr "Синхронизация на этом устройстве остановится до следующего входа"
+
+#: bookbridgegr_settings_page.lua bookbridgegr_status_page.lua
+msgid "Matches every book on this device again"
+msgstr "Повторно сопоставляет все книги на устройстве"
+
+#: bookbridgegr_settings_page.lua bookbridgegr_status_page.lua
+msgid "Recheck all books"
+msgstr "Повторно проверить все книги"
+
+#: bookbridgegr_settings_page.lua
+msgid "Update to %1"
+msgstr "Обновить до %1"
+
+#: bookbridgegr_settings_page.lua
+msgid "bookbridgeGR for KOReader"
+msgstr "bookbridgeGR для KOReader"
+
+#: bookbridgegr_settings_page.lua
+msgid "Version %1 is ready, you have %2"
+msgstr "Версия %1 готова, установлена версия %2"
+
+#: bookbridgegr_settings_page.lua bookbridgegr_shortcut.lua
+msgid "another action"
+msgstr "другое действие"
+
+#: bookbridgegr_settings_page.lua
+msgid "Menu bar only"
+msgstr "Только в меню"
+
+#: bookbridgegr_settings_page.lua
+msgid "Top-left hold and top-right tap work in books only. Other choices also work in the file browser. Existing actions are named before replacement."
+msgstr "Удержание вверху слева и нажатие вверху справа работают только в книгах. Остальные варианты работают и в файловом браузере. Перед заменой показывается название текущего действия."
+
+#: bookbridgegr_settings_page.lua
+msgid "Choose where to open bookbridgeGR"
+msgstr "Выберите, где открывать bookbridgeGR"
+
+#: bookbridgegr_settings_page.lua
+msgid "bookbridgeGR for KOReader %1"
+msgstr "bookbridgeGR для KOReader %1"
+
+#: bookbridgegr_settings_page.lua
+msgid "Start Home from this layout?"
+msgstr "Начать главную с этой раскладки?"
+
+#: bookbridgegr_settings_page.lua
+msgid "Your pages are replaced by this layout's pages."
+msgstr "Текущие страницы будут заменены страницами этой раскладки."
+
+#: bookbridgegr_settings_page.lua
+msgid "Reset Home?"
+msgstr "Сбросить главную?"
+
+#: bookbridgegr_settings_page.lua
+msgid "Your pages and tile style go back to how they started."
+msgstr "Страницы и стиль плиток вернутся к исходным."
+
+#: bookbridgegr_settings_page.lua
+msgid "Sign out of bookbridgeGR?"
+msgstr "Выйти из bookbridgeGR?"
+
+#: bookbridgegr_settings_page.lua
+msgid "This device stops syncing until you sign in again. Books already downloaded stay on it."
+msgstr "Синхронизация остановится до следующего входа. Уже скачанные книги останутся на устройстве."
+
+#: bookbridgegr_settings_page.lua
+msgid "%1."
+msgstr "%1."
+
+#: bookbridgegr_settings_page.lua
+msgid "Use it"
+msgstr "Использовать"
+
+#: bookbridgegr_settings_page.lua
+msgid "Use this gesture for bookbridgeGR?"
+msgstr "Использовать этот жест для bookbridgeGR?"
+
+#: bookbridgegr_shortcut.lua
+msgid "In books: hold the top-left corner"
+msgstr "В книгах: удерживайте верхний левый угол"
+
+#: bookbridgegr_shortcut.lua
+msgid "Tap the bottom-right corner"
+msgstr "Нажмите правый нижний угол"
+
+#: bookbridgegr_shortcut.lua
+msgid "Two-finger tap, top right"
+msgstr "Нажатие двумя пальцами вверху справа"
+
+#: bookbridgegr_shortcut.lua
+msgid "In books: tap the top-right corner"
+msgstr "В книгах: нажмите верхний правый угол"
+
+#: bookbridgegr_shortcut.lua
+msgid "Free"
+msgstr "Свободно"
+
+#: bookbridgegr_shortcut.lua
+msgid "Replaces %1"
+msgstr "Заменяет %1"
+
+#: bookbridgegr_shortcut.lua
+msgid "Replaces %1 and %2"
+msgstr "Заменяет %1 и %2"
+
+#: bookbridgegr_shortcut.lua
+msgid "In books, replaces %1"
+msgstr "В книгах заменяет %1"
+
+#: bookbridgegr_shortcut.lua
+msgid "In the file browser, replaces %1"
+msgstr "В файловом браузере заменяет %1"
+
+#: bookbridgegr_shortcut.lua
+msgid "Opens bookbridgeGR"
+msgstr "Открывает bookbridgeGR"
+
+#: bookbridgegr_signin_page.lua
+msgid "bookbridgeGR found"
+msgstr "bookbridgeGR найден"
+
+#: bookbridgegr_signin_page.lua
+msgid "No bookbridgeGR server answered there"
+msgstr "Сервер bookbridgeGR по этому адресу не отвечает"
+
+#: bookbridgegr_signin_page.lua
+msgid "Test"
+msgstr "Проверить"
+
+#: bookbridgegr_signin_page.lua
+msgid "No KOReader login yet?"
+msgstr "Ещё нет входа в KOReader?"
+
+#: bookbridgegr_signin_page.lua
+msgid "Scan to create one in bookbridgeGR on your phone, or open Settings, KOReader on the web."
+msgstr "Отсканируйте код, чтобы создать его в bookbridgeGR на телефоне, или откройте на сайте раздел Настройки, KOReader."
+
+#: bookbridgegr_signin_page.lua
+msgid "Create one in bookbridgeGR on the web: Settings, KOReader."
+msgstr "Создайте его на сайте bookbridgeGR: Настройки, KOReader."
+
+#: bookbridgegr_signin_page.lua
+msgid "KOReader login"
+msgstr "Вход KOReader"
+
+#: bookbridgegr_signin_page.lua
+msgid "Password"
+msgstr "Пароль"
+
+#: bookbridgegr_signin_page.lua
+msgid "Sign in"
+msgstr "Войти"
+
+#: bookbridgegr_signin_page.lua
+msgid "Not now"
+msgstr "Не сейчас"
+
+#: bookbridgegr_signin_page.lua
+msgid "Sign in to bookbridgeGR"
+msgstr "Вход в bookbridgeGR"
+
+#: bookbridgegr_signin_page.lua
+msgid "Sync progress and highlights, and browse your library"
+msgstr "Синхронизируйте прогресс и выделения и просматривайте библиотеку"
+
+#: bookbridgegr_signin_page.lua
+msgid "The bookbridgeGR icon stays in KOReader's menu bar, so you can sign in later."
+msgstr "Значок bookbridgeGR останется в меню KOReader, поэтому вы сможете войти позже."
+
+#: bookbridgegr_signin_page.lua
+msgid "Your KOReader login, made in bookbridgeGR on the web: Settings, KOReader."
+msgstr "Ваши данные входа KOReader, созданные на сайте bookbridgeGR: Настройки, KOReader."
+
+#: bookbridgegr_signin_page.lua
+msgid "Next"
+msgstr "Далее"
+
+#: bookbridgegr_signin_page.lua
+msgid "Type the server's address first"
+msgstr "Сначала введите адрес сервера"
+
+#: bookbridgegr_signin_page.lua
+msgid "Looking for bookbridgeGR…"
+msgstr "Поиск bookbridgeGR…"
+
+#: bookbridgegr_signin_page.lua
+msgid "Could not reach it: %1"
+msgstr "Не удалось подключиться: %1"
+
+#: bookbridgegr_signin_page.lua
+msgid "That address is not a bookbridgeGR server"
+msgstr "По этому адресу находится не сервер bookbridgeGR"
+
+#: bookbridgegr_signin_page.lua
+msgid "Signing in…"
+msgstr "Выполняется вход…"
+
+#: bookbridgegr_signin_page.lua
+msgid "That username and password were not accepted. Check your KOReader login in bookbridgeGR on the web: Settings, KOReader."
+msgstr "Это имя пользователя и пароль не приняты. Проверьте данные входа KOReader на сайте bookbridgeGR: Настройки, KOReader."
+
+#: bookbridgegr_status_page.lua
+msgid "Rechecking books…"
+msgstr "Повторная проверка книг…"
+
+#: bookbridgegr_status_page.lua
+msgid "Offline: 1 change waiting"
+msgid_plural "Offline: %1 changes waiting"
+msgstr[0] "Офлайн: ожидает %1 изменение"
+msgstr[1] "Офлайн: ожидают %1 изменения"
+msgstr[2] "Офлайн: ожидают %1 изменений"
+msgstr[3] "Офлайн: ожидают %1 изменения"
+
+#: bookbridgegr_status_page.lua
+msgid "Kept on this device and sent when Wi-Fi is back"
+msgstr "Сохранено на устройстве и отправится после восстановления Wi-Fi"
+
+#: bookbridgegr_status_page.lua
+msgid "They go out with the next sync"
+msgstr "Они будут отправлены при следующей синхронизации"
+
+#: bookbridgegr_status_page.lua
+msgid "Sync now to match the books on this device with your library"
+msgstr "Синхронизируйте сейчас книги на устройстве с библиотекой"
+
+#: bookbridgegr_status_page.lua
+msgid "Everything is synced"
+msgstr "Всё синхронизировано"
+
+#: bookbridgegr_status_page.lua
+msgid "Last sync %1"
+msgstr "Последняя синхронизация: %1"
+
+#: bookbridgegr_status_page.lua
+msgid "Last sync %1, %2"
+msgstr "Последняя синхронизация: %1, %2"
+
+#: bookbridgegr_status_page.lua bookbridgegr_sweep.lua
+msgid "books matched"
+msgstr "книг сопоставлено"
+
+#: bookbridgegr_status_page.lua
+msgid "not in bookbridgeGR"
+msgstr "нет в bookbridgeGR"
+
+#: bookbridgegr_status_page.lua
+msgid "waiting to send"
+msgstr "ожидает отправки"
+
+#: bookbridgegr_status_page.lua
+msgid "Sync events will show here."
+msgstr "Здесь будут показаны события синхронизации."
+
+#: bookbridgegr_status_page.lua bookbridgegr_sync_sheet.lua
+msgid "Stop syncing"
+msgstr "Остановить синхронизацию"
+
+#: bookbridgegr_status_page.lua
+msgid "Connect and sync"
+msgstr "Подключиться и синхронизировать"
+
+#: bookbridgegr_status_page.lua
+msgid "Connection failed"
+msgstr "Соединение не установлено"
+
+#: bookbridgegr_status_page.lua
+msgid "%1 on %2"
+msgstr "%1 на %2"
+
+#: bookbridgegr_status_page.lua
+msgid "Recent activity"
+msgstr "Последняя активность"
+
+#: bookbridgegr_status_page.lua
+msgid "Books not in bookbridgeGR"
+msgstr "Книги не в bookbridgeGR"
+
+#: bookbridgegr_status_page.lua
+msgid "Some books on this device are not in your bookbridgeGR library: files copied by hand, or edited since they were downloaded. Recheck all books to try matching them again."
+msgstr "Некоторых книг на устройстве нет в библиотеке bookbridgeGR: они могли быть скопированы вручную или изменены после загрузки. Повторно проверьте все книги, чтобы сопоставить их снова."
+
+#: bookbridgegr_sweep.lua
+msgid "Sync stopped"
+msgstr "Синхронизация остановлена"
+
+#: bookbridgegr_sweep.lua
+msgid "What synced so far is kept. The rest syncs next time."
+msgstr "Синхронизированные данные сохранены. Остальное будет синхронизировано в следующий раз."
+
+#: bookbridgegr_sweep.lua
+msgid "Check your KOReader login in bookbridgeGR: Settings, KOReader."
+msgstr "Проверьте данные входа KOReader в bookbridgeGR: Настройки, KOReader."
+
+#: bookbridgegr_sweep.lua
+msgid "Sign-in failed"
+msgstr "Не удалось войти"
+
+#: bookbridgegr_sweep.lua
+msgid "bookbridgeGR sign-in failed"
+msgstr "Не удалось войти в bookbridgeGR"
+
+#: bookbridgegr_sweep.lua
+msgid "bookbridgeGR is not reachable"
+msgstr "bookbridgeGR недоступен"
+
+#: bookbridgegr_sweep.lua
+msgid "Check the connection and try again."
+msgstr "Проверьте соединение и повторите попытку."
+
+#: bookbridgegr_sweep.lua
+msgid "The server could not finish the sync"
+msgstr "Сервер не смог завершить синхронизацию"
+
+#: bookbridgegr_sweep.lua
+msgid "Try again in a moment."
+msgstr "Повторите попытку через некоторое время."
+
+#: bookbridgegr_sweep.lua
+msgid "Highlights updated: %1 applied, %2 deleted, %3 closed book(s)."
+msgstr "Выделения обновлены: применено - %1, удалено - %2, закрытых книг - %3."
+
+#: bookbridgegr_sweep.lua
+msgid "Some books failed and will retry on the next sync."
+msgstr "Для некоторых книг произошла ошибка, они будут повторно синхронизированы в следующий раз."
+
+#: bookbridgegr_sweep.lua
+msgid "reading events"
+msgstr "событий чтения"
+
+#: bookbridgegr_sweep.lua
+msgid "highlights"
+msgstr "выделений"
+
+#: bookbridgegr_sweep.lua
+msgid "bookbridgeGR sync: reading local library (%1)"
+msgstr "Синхронизация bookbridgeGR: чтение локальной библиотеки (%1)"
+
+#: bookbridgegr_sweep.lua
+msgid "Reading library"
+msgstr "Чтение библиотеки"
+
+#: bookbridgegr_sweep.lua
+msgid "bookbridgeGR sync: matching books..."
+msgstr "Синхронизация bookbridgeGR: сопоставление книг…"
+
+#: bookbridgegr_sweep.lua
+msgid "Matching books"
+msgstr "Сопоставление книг"
+
+#: bookbridgegr_sweep.lua
+msgid "bookbridgeGR sync: uploading reading data (%1/%2)"
+msgstr "Синхронизация bookbridgeGR: отправка данных чтения (%1/%2)"
+
+#: bookbridgegr_sweep.lua
+msgid "Reading data %1/%2"
+msgstr "Данные чтения %1/%2"
+
+#: bookbridgegr_sweep.lua
+msgid "bookbridgeGR sync: checking books (%1/%2)"
+msgstr "Синхронизация bookbridgeGR: проверка книг (%1/%2)"
+
+#: bookbridgegr_sweep.lua
+msgid "Checking %1/%2"
+msgstr "Проверка %1/%2"
+
+#: bookbridgegr_sweep.lua
+msgid "bookbridgeGR sync: syncing highlights (%1/%2)"
+msgstr "Синхронизация bookbridgeGR: синхронизация выделений (%1/%2)"
+
+#: bookbridgegr_sweep.lua
+msgid "Highlights %1/%2"
+msgstr "Выделения %1/%2"
+
+#: bookbridgegr_sweep.lua
+msgid "A sync is already running"
+msgstr "Синхронизация уже выполняется"
+
+#: bookbridgegr_sweep.lua
+msgid "Syncing this book first. Try again shortly."
+msgstr "Сначала синхронизируется эта книга. Повторите попытку немного позже."
+
+#: bookbridgegr_sweep.lua
+msgid "Sign in to bookbridgeGR first."
+msgstr "Сначала войдите в bookbridgeGR."
+
+#: bookbridgegr_sweep.lua
+msgid "Rechecking every book against bookbridgeGR. This may take a while."
+msgstr "Повторная проверка каждой книги в bookbridgeGR. Это может занять некоторое время."
+
+#: bookbridgegr_sweep.lua
+msgid "Syncing to bookbridgeGR. This may take a while on first run."
+msgstr "Синхронизация с bookbridgeGR. При первом запуске это может занять некоторое время."
+
+#: bookbridgegr_sync_sheet.lua
+msgid "Rechecking books"
+msgstr "Повторная проверка книг"
+
+#: bookbridgegr_sync_sheet.lua
+msgid "Syncing your library"
+msgstr "Синхронизация библиотеки"
+
+#: bookbridgegr_sync_sheet.lua
+msgid "Stopping…"
+msgstr "Остановка…"
+
+#: bookbridgegr_text_entry.lua
+msgid "Search books, authors and series"
+msgstr "Поиск книг, авторов и серий"
+
+#: bookbridgegr_text_entry.lua
+msgid "Recent"
+msgstr "Недавние"
+
+#: bookbridgegr_text_pages.lua
+msgid "Nothing to show."
+msgstr "Нечего показывать."
+
+#: bookbridgegr_text_pages.lua
+msgid "%1 in this book"
+msgstr "%1 в этой книге"
+
+#: bookbridgegr_text_pages.lua
+msgid "Genres"
+msgstr "Жанры"
+
+#: bookbridgegr_text_pages.lua
+msgid "Tags"
+msgstr "Теги"
+
+#: bookbridgegr_text_pages.lua
+msgid "No tags on this book yet. Tags added in bookbridgeGR show here."
+msgstr "У этой книги пока нет тегов. Теги, добавленные в bookbridgeGR, появятся здесь."
+
+#: bookbridgegr_toast.lua
+msgid "Retry"
+msgstr "Повторить"
+
+#: bookbridgegr_toast.lua
+msgid "Tap anywhere to stop"
+msgstr "Нажмите в любом месте, чтобы остановить"
+
+#: bookbridgegr_toast.lua
+msgid "Tap to stop"
+msgstr "Нажмите, чтобы остановить"
+
+#: bookbridgegr_update_sheet.lua
+msgid "New version"
+msgstr "Новая версия"
+
+#: bookbridgegr_update_sheet.lua
+msgid "bookbridgeGR server"
+msgstr "Сервер bookbridgeGR"
+
+#: bookbridgegr_update_sheet.lua
+msgid "An update for this plugin"
+msgstr "Обновление этого плагина"
+
+#: bookbridgegr_update_sheet.lua
+msgid "It downloads from your bookbridgeGR server. KOReader then restarts to use it."
+msgstr "Обновление загружается с вашего сервера bookbridgeGR. Затем KOReader перезапустится для его применения."
+
+#: bookbridgegr_update_sheet.lua
+msgid "Update now"
+msgstr "Обновить сейчас"
+
+#: bookbridgegr_update_sheet.lua
+msgid "%1 KB"
+msgstr "%1 КБ"
+
+#: bookbridgegr_update_sheet.lua
+msgid "Updating to %1"
+msgstr "Обновление до %1"
+
+#: bookbridgegr_update_sheet.lua
+msgid "Keep KOReader open until it finishes."
+msgstr "Не закрывайте KOReader до завершения."
+
+#: bookbridgegr_update_sheet.lua
+msgid "bookbridgeGR %1 is installed"
+msgstr "bookbridgeGR %1 установлен"
+
+#: bookbridgegr_update_sheet.lua
+msgid "KOReader restarts to use it."
+msgstr "KOReader перезапустится для его применения."
+
+#: bookbridgegr_update_sheet.lua
+msgid "Restart now"
+msgstr "Перезапустить сейчас"
+
+#: bookbridgegr_update_sheet.lua
+msgid "bookbridgeGR %1"
+msgstr "bookbridgeGR %1"
+
+#: bookbridgegr_update_sheet.lua
+msgid "The update did not finish"
+msgstr "Обновление не завершено"
+
+#: bookbridgegr_update_sheet.lua
+msgid "Nothing changed: this device still runs the version it had."
+msgstr "Ничего не изменилось: на устройстве осталась прежняя версия."
+
+#: bookbridgegr_update_sheet.lua
+msgid "Something went wrong."
+msgstr "Что-то пошло не так."
+
+#: bookbridgegr_updater.lua
+msgid "Plugin update available: v%1 -> v%2"
+msgstr "Доступно обновление плагина: v%1 -> v%2"
+
+#: bookbridgegr_updater.lua
+msgid "Installed plugin: v%1 (Check for update)"
+msgstr "Установлен плагин: v%1 (проверка обновлений)"
+
+#: bookbridgegr_updater.lua
+msgid "Installed plugin: v%1 (Login required)"
+msgstr "Установлен плагин: v%1 (требуется вход)"
+
+#: bookbridgegr_updater.lua
+msgid "Could not check for update: %1"
+msgstr "Не удалось проверить обновление: %1"
+
+#: bookbridgegr_updater.lua
+msgid "Checking for an update…"
+msgstr "Проверка обновлений…"
+
+#: bookbridgegr_updater.lua
+msgid "latest plugin version unavailable"
+msgstr "последняя версия плагина недоступна"
+
+#: bookbridgegr_updater.lua
+msgid "Could not determine the latest plugin version from the server."
+msgstr "Не удалось определить последнюю версию плагина на сервере."
+
+#: bookbridgegr_updater.lua
+msgid "bookbridgeGR is up to date, v%1"
+msgstr "bookbridgeGR обновлён до последней версии, v%1"
+
+#: bookbridgegr_updater.lua
+msgid "An update is already in progress."
+msgstr "Обновление уже выполняется."
+
+#: bookbridgegr_updater.lua
+msgid "Cannot find where the plugin is installed."
+msgstr "Не удалось найти установленный плагин."
+
+#: bookbridgegr_updater.lua
+msgid "The server does not have the plugin package available."
+msgstr "На сервере нет пакета плагина."
+
+#: bookbridgegr_updater.lua
+msgid "Update failed: %1"
+msgstr "Не удалось обновить: %1"
+
+#: main.lua
+msgid "Login to bookbridgeGR"
+msgstr "Войти в bookbridgeGR"
+
+#: main.lua
+msgid "bookbridgeGR is set up as %1"
+msgstr "bookbridgeGR настроен как %1"
+
+#: main.lua
+msgid "Lifecycle sync storage is full. Open bookbridgeGR diagnostics and reconnect before closing more books."
+msgstr "Хранилище фоновой синхронизации заполнено. Откройте диагностику bookbridgeGR и подключитесь к серверу перед закрытием других книг."
+
+#: main.lua
+msgid "bookbridgeGR could not save a sync"
+msgstr "bookbridgeGR не удалось сохранить синхронизацию"
+
+#: main.lua
+msgid "bookbridgeGR has many pending lifecycle syncs. Reconnect soon to drain them."
+msgstr "В bookbridgeGR накопилось много фоновых синхронизаций. Скоро подключитесь к серверу, чтобы отправить их."
+
+#: main.lua
+msgid "Many syncs are waiting. Reconnect soon"
+msgstr "Много синхронизаций ожидает отправки. Скоро подключитесь к серверу"
+
+#: main.lua
+msgid "Lifecycle sync"
+msgstr "Фоновая синхронизация"
+
+#: main.lua
+msgid "Remote book changes are pending until the local book is available."
+msgstr "Изменения книги на сервере ожидают, пока книга появится на устройстве."
+
+#: main.lua
+msgid "A pending lifecycle sync keeps failing and was parked. Use \"Sync this book\" to retry it."
+msgstr "Ожидающая фоновая синхронизация не выполняется и приостановлена. Используйте «Синхронизировать эту книгу», чтобы повторить попытку."
+
+#: main.lua
+msgid "Highlight sync queued"
+msgstr "Синхронизация выделений поставлена в очередь"
+
+#: main.lua
+msgid "Could not identify the open book"
+msgstr "Не удалось определить открытую книгу"
+
+#: main.lua
+msgid "Match retry queued"
+msgstr "Повторное сопоставление поставлено в очередь"
+
+#: main.lua
+msgid "bookbridgeGR sync queued"
+msgstr "Синхронизация bookbridgeGR поставлена в очередь"
+
+#: main.lua
+msgid "Progress push"
+msgstr "Отправка прогресса"
+
+#: main.lua
+msgid "Progress pull"
+msgstr "Получение прогресса"
+
+#: main.lua
+msgid "Highlight sync"
+msgstr "Синхронизация выделений"
+
+#: main.lua
+msgid "Open book match"
+msgstr "Сопоставление открытой книги"
+
+#: main.lua
+msgid "Book match recheck"
+msgstr "Повторная проверка сопоставления книг"
+
+#: main.lua
+msgid "Library sync"
+msgstr "Синхронизация библиотеки"
+
+#: main.lua
+msgid "Waiting for another sync"
+msgstr "Ожидание другой синхронизации"
+
+#: main.lua
+msgid "Book sync"
+msgstr "Синхронизация книги"
+
+#: main.lua
+msgid "Could not read this book's data"
+msgstr "Не удалось прочитать данные этой книги"
+
+#: main.lua
+msgid "bookbridgeGR: sync all books"
+msgstr "bookbridgeGR: синхронизировать все книги"
+
+#: main.lua
+msgid "bookbridgeGR: sync this book"
+msgstr "bookbridgeGR: синхронизировать эту книгу"
+
+#: main.lua
+msgid "bookbridgeGR: push progress"
+msgstr "bookbridgeGR: отправить прогресс"
+
+#: main.lua
+msgid "bookbridgeGR: pull progress"
+msgstr "bookbridgeGR: получить прогресс"
+
+#: main.lua
+msgid "bookbridgeGR: this book"
+msgstr "bookbridgeGR: эта книга"
+
+#: main.lua
+msgid "bookbridgeGR: open"
+msgstr "bookbridgeGR: открыть"
+
+#: main.lua
+msgid "%1 highlight(s) updated"
+msgstr "Обновлено выделений: %1"
+
+#: main.lua
+msgid "%1 bookmark(s) updated"
+msgstr "Обновлено закладок: %1"
+
+#: main.lua
+msgid "Auto sync needs Wi-Fi to turn on by itself"
+msgstr "Для автоматического включения синхронизации нужен Wi-Fi"
+
+#: main.lua
+msgid "Open KOReader's Network settings, set 'Action when Wi-Fi is off' to 'Turn on', then turn Auto sync on again."
+msgstr "Откройте сетевые настройки KOReader, установите для параметра «Действие при отключённом Wi-Fi» значение «Включить», затем снова включите автосинхронизацию."
+
+#: main.lua
+msgid "Auto sync off"
+msgstr "Автосинхронизация выключена"
+
+#: main.lua
+msgid "Auto sync on"
+msgstr "Автосинхронизация включена"
