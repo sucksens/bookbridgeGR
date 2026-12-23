@@ -78,12 +78,16 @@ services:
       - BRIDGE_DATA_DIR=/data
       - BRIDGE_SECRET=${BRIDGE_SECRET:-bookbridge_dev_secret}
       - BRIDGE_PORT=8080
+      - BRIDGE_PLUGIN_DIR=/plugin
+      - TZ=${TZ:-Etc/UTC}
     ports:
       - "${BRIDGE_PORT:-8080}:8080"
     volumes:
       - bridge-data:/data
-      # Los libros, en solo lectura, para el conversor de posiciones (xpointer ↔ CFI).
+      # Los libros, en solo lectura, para el futuro conversor xpointer ↔ CFI (F3).
       - ./libros_pruebas:/books:ro
+      # El plugin para GET /koreader/plugin/package (autoactualización).
+      - ./koreader-plugin/bookbridgegr.koplugin:/plugin:ro
     restart: unless-stopped
 
   # KOReader oficial en el navegador (noVNC). El plugin se monta desde el repo y se
