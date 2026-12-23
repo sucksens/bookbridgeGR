@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass, field
 
 SERVER_VERSION = "0.1.0"
-DEFAULT_PLUGIN_VERSION = "2.7.0"
+DEFAULT_PLUGIN_VERSION = "0.0.0"
 
 
 def read_plugin_version(plugin_dir: str) -> str:

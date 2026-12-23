@@ -52,7 +52,8 @@ local bookbridgeGRSweep = require("bookbridgegr_sweep")
 local bookbridgeGRUpdater = require("bookbridgegr_updater")
 local bookbridgeGRWifiSession = require("bookbridgegr_wifi_session")
 
-local PLUGIN_VERSION = "2.7.0"
+-- Versión de la bifurcación bookbridgeGR (no la del plugin original de BookOrbit).
+local PLUGIN_VERSION = "0.4.2"
 
 local SYNC_STRATEGY = {
     PROMPT = 1,
