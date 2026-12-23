@@ -234,9 +234,40 @@ Verificado el 2026-12-23:
 
 Sin comprobar todavía:
 
-- La imagen de KOReader integrada por `docker compose --profile koreader` (falta que exista `./bridge`).
+- La sincronización desde la interfaz gráfica de KOReader en noVNC (los endpoints se probaron por HTTP; el plugin carga y KOReader arranca).
 - Que Grimmory ignore las carpetas `*.sdr` que crea KOReader junto a los libros.
-- La pantalla de noVNC en un navegador real (solo se comprobó la respuesta HTTP y los procesos).
-- El perfil Emulator en funcionamiento interactivo: menú de red (Wi-Fi simulado) y suspensión.
 - Reglas de acceso con usuarios no administradores, umbrales del límite de tasa, rango admitido de `personal_rating`.
-- Que el plugin bifurcado cargue y funcione (F1 en adelante).
+- El perfil Emulator en funcionamiento interactivo: menú de red (Wi-Fi simulado) y suspensión.
+
+## 10. Cómo probar la sincronización a mano (F2)
+
+Con el stack levantado:
+
+```bash
+docker compose --profile bridge --profile koreader up -d --build
+```
+
+| Quién | Dónde | Credenciales |
+|---|---|---|
+| KOReader (navegador) | <http://localhost:6080/vnc.html> → **Connect** | — |
+| Plugin en KOReader | Icono de `bookbridgeGR` en la barra de menú, o **Tools › bookbridgeGR › Open bookbridgeGR** | servidor `http://bridge:8080`, usuario `koreader`, contraseña `koreader_local_pass` |
+| Grimmory web | <http://localhost:6060> | usuario `admin`, contraseña `bookbridge_local_admin` |
+| Página del puente | <http://localhost:8080> | debe decir «Cuenta enlazada» |
+
+Pasos:
+
+1. Abre <http://localhost:6080/vnc.html> y pulsa **Connect**. KOReader abre en el gestor de archivos, ya dentro de `/books` (los 6 EPUB de `libros_pruebas`). La guía rápida ya no sale.
+2. Pulsa el icono de `bookbridgeGR` en la barra superior (o **Menú › Tools › bookbridgeGR › Open bookbridgeGR**). Como no hay sesión, aparece **Sign in to bookbridgeGR**.
+3. Rellena **Server**: `http://bridge:8080`; **Username**: `koreader`; **Password**: `koreader_local_pass`. **Test** debe decir que el servidor responde; pulsa **Sign in**. (El plugin añade `/api/v1` y manda `x-auth-user` / `x-auth-key`.)
+4. Vuelve al gestor de archivos y abre uno de los libros.
+5. Con el libro abierto, pulsa el icono de `bookbridgeGR` (abre la hoja **This book**) y pulsa **Sync now**. El progreso actual se envía al puente y de ahí a Grimmory; las páginas siguientes aparecen en la hoja como «Sync now» o activa **Auto-sync** para que empuje al cerrar y tire al abrir.
+6. Comprueba en Grimmory:
+   - Web: <http://localhost:6060> → biblioteca **Pruebas** → abre el libro; el progreso de lectura aparece actualizado (y el estado pasa a «Leyendo»/READING).
+   - Logs: `docker compose --profile bridge logs -f bridge` muestra `PUT /api/v1/koreader/syncs/progress` y `POST /api/v1/koreader/plugin/book-states`.
+7. Sentido inverso: en el lector web de Grimmory, avanza la lectura de ese mismo libro. En KOReader, cierra y vuelve a abrir el libro (con **Auto-sync** activado) o pulsa **Sync now** / **Check now** en la hoja «This book». Si el remoto va por delante aparece el aviso **Jump to …% / Stay here**; pulsa **Jump** para ir a la posición que guardó Grimmory.
+
+Notas de F2:
+
+- Se sincronizan **progreso** y **estado/valoración**. Las estadísticas de lectura, subrayados y marcadores llegan en F3; evita crear subrayados en esta prueba (el plugin intentaría subirlos y el puente aún responde 404).
+- La hora de las sesiones/estado que se registren en Grimmory se calcula con la zona `TZ` del compose (`Etc/UTC` por defecto).
+- Si algo no responde: `docker compose --profile bridge --profile koreader ps` y `docker compose --profile bridge --profile koreader logs --tail 50 koreader`.

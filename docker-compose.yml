@@ -105,6 +105,8 @@ services:
       - bridge
     environment:
       - KO_HOME=/koreader-data
+      # El navegador de archivos de KOReader abre en la biblioteca de pruebas.
+      - XDG_DOCUMENTS_DIR=/books
     ports:
       - "${KOREADER_VNC_PORT:-6080}:6080"
     volumes:
