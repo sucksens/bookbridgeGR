@@ -111,6 +111,8 @@ Contrato de descarga (`P/bookorbit_api.lua:506-526`): código 200 obligatorio; s
 
 `displayName?`|`username?`, `generatedAt`, `continueReading: [libro]`, `finishedThisYear: [libro]`, `discover: [libro]`, `libraries: [{id,title}]`, `totalBooks`|`bookCount`, `browseCounts: {series, authors, collections, smartScopes, libraries, inProgress}`, `readingGoal: {goalBooks, completedBooks, year}`, `readingStreak: {currentStreak, longestStreak, lastSevenDays: [bool]}`, `highlightOfTheDay?: {text, bookTitle, bookId, chapterTitle}`, `readingYear?: {startDate, minutes: [n]}`, `yearAgo?`, `achievements?`. El plugin guarda el cuerpo entero en caché y lo vuelve a servir sin conexión.
 
+Desde v0.8.0 el puente rellena `highlightOfTheDay` (solo subrayados con texto, uno determinista por día local), `readingYear` (371 días de minutos por día local; el plugin los combina con los suyos tomando el máximo) y `yearAgo` (mismo día del año anterior; `minutes`, `days`, `firstDay` y `endProgress`), omitiendo estos dos últimos si no hay datos; envía `achievements: false` y calcula días y fechas con `TZ`. `readingGoal` no se envía porque Grimmory no tiene meta de lectura.
+
 #### 1.4.2 Lista de libros (`GET /catalog/books`, `POST /catalog/books/query`)
 
 Claves que el plugin emite: `page, size, sort (title|author|series|published|recently_added|recently_updated|recently_read), order, readStatus (unread|reading|finished), format, libraryId, collectionId, smartScopeId, author, series | seriesId, q, ids, offset, buckets, excludeIds (solo POST)`.

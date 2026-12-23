@@ -3,7 +3,7 @@
 > Plugin de KOReader para Grimmory 3.7.0 mediante un puente externo · **manera B (API)**
 > Versión 2 · 2026-12-23 · Uso personal
 >
-> **Estado:** entorno Docker levantado y **fases 0–5** completadas el 2026-12-23: **F0** entorno, **F1** bifurcación y renombrado del plugin (`v0.3.1`, 128/128), **F2** puente `bookbridgeGR` (enlace, índice hash, progreso y estado/valoración), **F3** (`v0.5.2`): estadísticas de lectura como sesiones, conversor xpointer ↔ CFI, intercambio bidireccional de subrayados y marcadores con acuses y capacidades; **F4** (`v0.6.0`): catálogo completo (raíz, listas con orden/filtros/búsqueda, secciones de autores/series/estanterías, `books/device`, ficha, descargas, miniaturas/fotos y cambios de estado/valoración); y **F5** (`v0.7.2`): manifiesto paginado por cursor para descarga masiva, tablero (`dashboard`, `discover`, `sections/want-to-read` y `up-next-in-series`). Resultados en `docs/entorno-local.md` §9, `koreader-plugin/README.md` y `bridge/README.md`. Siguiente: F6 (endurecimiento) y prueba en Kindle real.
+> **Estado:** entorno Docker levantado y **fases 0–5** completadas el 2026-12-23: **F0** entorno, **F1** bifurcación y renombrado del plugin (`v0.3.1`, 128/128), **F2** puente `bookbridgeGR` (enlace, índice hash, progreso y estado/valoración), **F3** (`v0.5.2`): estadísticas de lectura como sesiones, conversor xpointer ↔ CFI, intercambio bidireccional de subrayados y marcadores con acuses y capacidades; **F4** (`v0.6.0`): catálogo completo (raíz, listas con orden/filtros/búsqueda, secciones de autores/series/estanterías, `books/device`, ficha, descargas, miniaturas/fotos y cambios de estado/valoración); y **F5** (`v0.8.0`): manifiesto paginado por cursor y tablero completo (`dashboard`, `discover`, `sections`, highlight del día, mapa de calor, «hace un año», zona horaria de `TZ`). Resultados en `docs/entorno-local.md` §9, `koreader-plugin/README.md` y `bridge/README.md`. Siguiente: F6 (endurecimiento), prueba en Kindle real y, cuando se retomen, formatos alternativos y PDF (`docs/plan-formatos-y-pdf.md`).
 
 ## 0. Decisiones tomadas y resumen
 
@@ -422,18 +422,27 @@ Tomadas al cerrar F4:
 Tomadas al cerrar F5:
 
 - **Manifiesto (`catalogBulkManifest`):** cursor opaco ligado a `library_version`, a la firma canónica de la consulta (filtros e `ids` ordenados) y a la huella de la lista ordenada de ids; si cambia la versión, la consulta o la instantánea, o el cursor no es válido (incluidos los de la versión anterior sin firma), se devuelve `restartRequired: true` y el plugin reinicia la enumeración (nunca sin cursor). Cada página aplica los filtros de listas en orden determinista por título e id (ignora `sort`/`order`/`page`/`offset`) y añade `files[]` con el archivo primario descargable: tamaño exacto (`HEAD /content`, caché de 300 s), `fileHash` del índice B3 y `devicePath`; los formatos alternativos no se listan como archivos mientras el puente no sepa servirlos. Se soportan `ids` (consulta de tamaños de libros en espera) y tamaños de hasta 500.
-- **Tablero (`catalogDashboardSections`):** `dashboard` reúne lecturas en curso (`reading`/`rereading`/`on_hold`), terminados del año, `discover`, totales/contadores, bibliotecas, nombre de usuario (`/users/me`) y racha (`/stats/reading/days?year=`, con ceros si falla). No se envían `readingGoal`, `readingYear`, `yearAgo`, `highlightOfTheDay` ni `achievements`: el plugin los trata como opcionales y usa sus estadísticas locales para el mapa de calor. `dashboard/sections` cubre `want-to-read` y `up-next-in-series`.
+- **Tablero (`catalogDashboardSections`):** `dashboard` reúne lecturas en curso (`reading`/`rereading`/`on_hold`), terminados del año, `discover`, totales/contadores, bibliotecas, nombre de usuario (`/users/me`), racha (`/stats/reading/days?year=&tz=`) y `achievements: false`; `dashboard/sections` cubre `want-to-read` y `up-next-in-series`. No se envían `readingGoal`, variantes read-aloud ni logros reales: Grimmory no tiene esos datos.
 - **Nombre en la interfaz (v0.7.2):** los SmartScopes de BookOrbit se muestran como **Magic shelves**, el nombre que Grimmory da a sus filtros guardados (es «Estantes mágicos», de «Magische Regale», it «Scaffali magici», ru «Умные полки»). Los identificadores de red (`smart-scopes`, `smartScopeId`, `smartScopes`) no cambian.
+- **Ampliación del tablero (v0.8.0):**
+  - **Zona horaria:** sale de `TZ` del `.env` (el mismo que usa Grimmory) y el puente la pasa como `tz=` a las estadísticas de Grimmory; los días del tablero, `finishedOn`, racha, mapa de calor y «hace un año» se calculan en esa zona.
+  - **Highlight del día:** `/api/v1/notebook?types=HIGHLIGHT`, **solo subrayados con texto** (no notas); elección determinista por día local; se omite si no hay subrayados.
+  - **`readingYear`:** ventana de 371 días hasta hoy; días activos de `/api/v1/user-stats/reading/dates` y minutos de `/api/v1/stats/reading/week?week=&tz=`; reparto por medianoche local; caché de 300 s invalidada al subir sesiones.
+  - **`yearAgo`:** el mismo día del año anterior; libro con más tiempo ese día y su historial hasta esa fecha (`/api/v1/reading-sessions/book/{id}`) para `minutes`, `days`, `firstDay` y `endProgress`; se omite si no hubo lectura.
+  - **Arreglos rápidos:** `achievements: false` (el widget dice «Achievements are off»), magic shelves listadas con `/api/magic-shelves` (vigente, con `fallback` a la ruta deprecada) y página `/settings/koreader` en el puente (destino del QR de login) que enlaza a Grimmory con `GRIMMORY_PUBLIC_URL`.
+  - **Formatos alternativos y PDF:** documentados para después en `docs/plan-formatos-y-pdf.md`; no entran en v0.8.0.
 
 Pendientes:
 
 1. **F6 (endurecimiento):** cola persistente, reintentos/retroceso, caché de catálogo si la biblioteca es grande, copia de seguridad del registro e imagen final.
 2. **Prueba en Kindle real:** flujo completo de apertura/suspensión, descarga desde catálogo, tablero y autoactualización.
-3. **Comprobación visual en noVNC:** tablero, estantes y descargas desde la UI de KOReader (validados por HTTP contra el puente y Grimmory).
+3. **Comprobación visual en noVNC:** tablero, estantes y descargas desde la UI de KOReader (validados por HTTP contra el puente y Grimmory). El tablero con el highlight del día sí se llegó a ver en v0.7.2.
+4. **Pendientes documentados (fuera de v0.8.0):** formatos alternativos y PDF (subrayados/marcadores) en `docs/plan-formatos-y-pdf.md`.
 
 ## Anexos
 
 - `docs/entorno-local.md` — entorno Docker Compose, KOReader en local, preparación de la instancia.
 - `docs/referencia-plugin-bookorbit.md` — contrato HTTP campo por campo y arquitectura del plugin original, con citas de archivo y línea.
 - `docs/inventario-grimmory-3.7.0.md` — autenticación, endpoints, esquema y huecos de Grimmory 3.7.0.
+- `docs/plan-formatos-y-pdf.md` — plan pendiente de formatos alternativos y sincronización PDF (fuera de v0.8.0).
 - `docker-compose.yml`, `.env.example`, `tools/koreader/` — entorno de pruebas.
