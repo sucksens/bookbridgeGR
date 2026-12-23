@@ -235,9 +235,9 @@ assertEqual(last_request_url,
     "the dashboard-section endpoint is addressed by source type")
 
 client:getPluginVersion()
-assertEqual(last_request_headers["x-bookorbit-device-id"], nil,
+assertEqual(last_request_headers["x-bookbridgegr-device-id"], nil,
     "a legacy client sends no partial self-update identity")
-assertEqual(last_request_headers["x-bookorbit-plugin-version"], nil,
+assertEqual(last_request_headers["x-bookbridgegr-plugin-version"], nil,
     "a legacy client sends no partial self-update version")
 
 local partial_identity_client = bookbridgeGRApi.new{
@@ -247,9 +247,9 @@ local partial_identity_client = bookbridgeGRApi.new{
     device_id = "device-id",
 }
 partial_identity_client:getPluginVersion()
-assertEqual(last_request_headers["x-bookorbit-device-id"], nil,
+assertEqual(last_request_headers["x-bookbridgegr-device-id"], nil,
     "an incomplete identity sends no device header")
-assertEqual(last_request_headers["x-bookorbit-plugin-version"], nil,
+assertEqual(last_request_headers["x-bookbridgegr-plugin-version"], nil,
     "an incomplete identity sends no version header")
 
 local unsafe_identity_client = bookbridgeGRApi.new{
@@ -260,9 +260,9 @@ local unsafe_identity_client = bookbridgeGRApi.new{
     plugin_version = "1.5.4",
 }
 unsafe_identity_client:getPluginVersion()
-assertEqual(last_request_headers["x-bookorbit-device-id"], nil,
+assertEqual(last_request_headers["x-bookbridgegr-device-id"], nil,
     "an unsafe device id sends no identity headers")
-assertEqual(last_request_headers["x-bookorbit-plugin-version"], nil,
+assertEqual(last_request_headers["x-bookbridgegr-plugin-version"], nil,
     "an unsafe device id sends no version header")
 
 local match_client = bookbridgeGRApi.new{
@@ -280,9 +280,9 @@ local oversized_title = string.rep("t", 501)
 local oversized_authors = string.rep("a", 1001)
 
 match_client:getPluginVersion()
-assertEqual(last_request_headers["x-bookorbit-device-id"], "device-id",
+assertEqual(last_request_headers["x-bookbridgegr-device-id"], "device-id",
     "the update check identifies the requesting device")
-assertEqual(last_request_headers["x-bookorbit-plugin-version"], "1.5.1",
+assertEqual(last_request_headers["x-bookbridgegr-plugin-version"], "1.5.1",
     "the update check reports the requesting plugin version")
 
 mock_http_body = "{\"ok\":true}"
@@ -384,9 +384,9 @@ body, err = background_identity_client:getPluginVersion()
 assertEqual(body ~= nil, true, "background update check has a response body")
 assertEqual(err, nil, "background update check succeeds")
 assertEqual(subprocess_calls, 2, "background update check uses subprocess")
-assertEqual(last_request_headers["x-bookorbit-device-id"], "background-device",
+assertEqual(last_request_headers["x-bookbridgegr-device-id"], "background-device",
     "the subprocess preserves the requesting device header")
-assertEqual(last_request_headers["x-bookorbit-plugin-version"], "1.5.4",
+assertEqual(last_request_headers["x-bookbridgegr-plugin-version"], "1.5.4",
     "the subprocess preserves the requesting version header")
 
 subprocess_result_mode = "missing"

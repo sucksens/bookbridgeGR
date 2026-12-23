@@ -5,19 +5,21 @@ Uso:
     python tools/rebrand.py [--root koreader-plugin] [--dry-run]
 
 Qué hace (idempotente: ejecutarlo dos veces no cambia nada la segunda):
-  * En koreader-plugin/bookorbit.koplugin (salvo LICENSE, NOTICE y
-    ADDITIONAL_TERMS.md), koreader-plugin/spec, koreader-plugin/l10n y
-    koreader-plugin/tools:
-      - protege los tokens que son contrato de red:
-            x-bookorbit-*      (cabeceras HTTP)
-            bookorbit-web      (centinela del reinicio hecho en la web)
-      - sustituye la identidad:
-            BookOrbit  -> bookbridgeGR
-            bookorbit  -> bookbridgegr
-            BOOKORBIT  -> BOOKBRIDGEGR
+  * En koreader-plugin/bookbridgegr.koplugin (salvo LICENSE, NOTICE,
+    ADDITIONAL_TERMS.md, bookbridgegr_legal.lua y su especificación),
+    koreader-plugin/spec, koreader-plugin/l10n y koreader-plugin/tools:
+      - sustituye la identidad, incluidos los tokens de red propios del
+        plugin y el puente (el puente bookbridgeGR replica los nuevos):
+            BookOrbit      -> bookbridgeGR
+            bookorbit      -> bookbridgegr
+            BOOKORBIT      -> BOOKBRIDGEGR
+        así, x-bookorbit-* pasa a x-bookbridgegr-* y bookorbit-web a
+        bookbridgegr-web.
       - renombra archivos y carpetas cuyo nombre contiene «bookorbit».
-  * No toca LICENSE, NOTICE ni ADDITIONAL_TERMS.md (avisos que exige la
-    licencia) ni la documentación de procedencia.
+  * No toca los textos legales (LICENSE, NOTICE, ADDITIONAL_TERMS.md,
+    bookbridgegr_legal.lua y bookbridgegr_legal_test.lua), que deben
+    conservar «BookOrbit» y el enlace al proyecto original tal cual, ni la
+    documentación de procedencia.
 """
 from __future__ import annotations
 
@@ -25,31 +27,27 @@ import argparse
 import os
 import sys
 
-PROTECT_PATTERNS = [
-    ("@@WIRE_X_HEADER@@", "x-bookorbit-"),
-    ("@@WIRE_WEB_SENTINEL@@", "bookorbit-web"),
-]
 REPLACEMENTS = [
     ("BookOrbit", "bookbridgeGR"),
     ("bookorbit", "bookbridgegr"),
     ("BOOKORBIT", "BOOKBRIDGEGR"),
 ]
-SKIP_FILES = {"LICENSE", "NOTICE", "ADDITIONAL_TERMS.md"}
+SKIP_FILES = {
+    "LICENSE",
+    "NOTICE",
+    "ADDITIONAL_TERMS.md",
+    "bookbridgegr_legal.lua",
+    "bookbridgegr_legal_test.lua",
+}
 BINARY_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".ico", ".zip"}
 
 
 def transform_text(text: str) -> tuple[str, int]:
     count = 0
-    for placeholder, token in PROTECT_PATTERNS:
-        n = text.count(token)
-        count += n
-        text = text.replace(token, placeholder)
     for old, new in REPLACEMENTS:
         n = text.count(old)
         count += n
         text = text.replace(old, new)
-    for placeholder, token in PROTECT_PATTERNS:
-        text = text.replace(placeholder, token)
     return text, count
 
 

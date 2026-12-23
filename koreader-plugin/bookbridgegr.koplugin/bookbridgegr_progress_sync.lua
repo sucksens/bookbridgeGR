@@ -159,7 +159,7 @@ end
 -- A pending reset is served as a timestamped web position at the start of the
 -- book. It must still reach the reader on open, before the first page turn.
 local function isbookbridgeGRReset(body)
-    return body.device == "web" and body.device_id == "bookorbit-web" and body.percentage == 0
+    return body.device == "web" and body.device_id == "bookbridgegr-web" and body.percentage == 0
         and (body.progress == "1" or body.progress == "/body/DocFragment[1]/body")
 end
 

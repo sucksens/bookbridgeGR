@@ -118,7 +118,7 @@ local RESET_BODY_REFLOWABLE = {
     percentage = 0,
     progress = "/body/DocFragment[1]/body",
     device = "web",
-    device_id = "bookorbit-web",
+    device_id = "bookbridgegr-web",
     timestamp = 5000,
 }
 
@@ -137,7 +137,7 @@ local paged = makePlugin({
     percentage = 0,
     progress = "1",
     device = "web",
-    device_id = "bookorbit-web",
+    device_id = "bookbridgegr-web",
     timestamp = 5000,
 }, { paged = true, local_progress = "117" })
 paged:getProgress(false, false)
@@ -168,7 +168,7 @@ local fresh = makePlugin({
     percentage = 0,
     progress = "/body/DocFragment[1]/body",
     device = "web",
-    device_id = "bookorbit-web",
+    device_id = "bookbridgegr-web",
     timestamp = 9500,
 }, { last_page_turn_timestamp = 9000 })
 fresh:getProgress(false, false)

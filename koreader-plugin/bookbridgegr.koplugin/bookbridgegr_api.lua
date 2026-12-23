@@ -523,7 +523,7 @@ function bookbridgeGRApi:downloadBlocking(path, local_path, opts)
             -- dismissed subprocess cannot be stopped once it starts renaming,
             -- which is harmless for a cover but wrong for a cancelled book.
             if opts.publish == "parent" then
-                local result = { temp_path = temp_path, bytes = received, server_hash = headers and headers["x-bookorbit-file-hash"], artifact_id = headers and headers["x-bookorbit-artifact"] }
+                local result = { temp_path = temp_path, bytes = received, server_hash = headers and headers["x-bookbridgegr-file-hash"], artifact_id = headers and headers["x-bookbridgegr-artifact"] }
                 -- Hashing here keeps the digest off the UI thread and lets the
                 -- caller compare it to the manifest without a match request.
                 if opts.hash == "partial_md5" then
@@ -817,8 +817,8 @@ function bookbridgeGRApi:getPluginVersion()
         and #self.plugin_version <= 20
         and self.plugin_version:find("[\r\n]") == nil
     if valid_device_id and valid_plugin_version then
-        headers["x-bookorbit-device-id"] = self.device_id
-        headers["x-bookorbit-plugin-version"] = self.plugin_version
+        headers["x-bookbridgegr-device-id"] = self.device_id
+        headers["x-bookbridgegr-plugin-version"] = self.plugin_version
     end
     return self:request("GET", "/koreader/plugin/version", nil, headers)
 end
