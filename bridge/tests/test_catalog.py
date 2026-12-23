@@ -9,6 +9,7 @@ import threading
 import unittest
 import urllib.error
 import urllib.request
+from datetime import datetime, timezone
 
 from bridge.config import Config
 from bridge.grimmory import partial_md5_bytes
@@ -99,12 +100,11 @@ class CatalogTestBase(unittest.TestCase):
 class CatalogTests(CatalogTestBase):
     def test_capabilities_and_root(self):
         info = self.service.version_info()
-        self.assertEqual(info["pluginVersion"], "0.6.0")
+        self.assertEqual(info["pluginVersion"], "0.7.0")
         cap = info["capabilities"]
-        for name in ("catalogListsV2", "catalogPublishedSort", "catalogBooksQuery", "catalogDeviceBooks"):
+        for name in ("catalogListsV2", "catalogPublishedSort", "catalogBooksQuery",
+                     "catalogDeviceBooks", "catalogBulkManifest", "catalogDashboardSections"):
             self.assertIn(name, cap)
-        self.assertNotIn("catalogBulkManifest", cap)
-        self.assertNotIn("catalogDashboardSections", cap)
         root = self.service.catalog_root()
         self.assertEqual([s["section"] for s in root["sections"]],
                          ["continue-reading", "recent", "all-books", "authors", "series", "shelves"])
@@ -436,6 +436,95 @@ class CatalogTests(CatalogTestBase):
                 self.service.catalog_set_rating(1, {"rating": bad})
             self.assertEqual(ctx.exception.status, 400)
 
+    def test_manifest_pagination_and_restart(self):
+        manifest_version = self.store.get_meta("library_version")
+        first = self.service.catalog_manifest({"size": "2"})
+        self.assertEqual([i["id"] for i in first["items"]], [1, 2])
+        self.assertTrue(first["hasNext"])
+        self.assertTrue(first["nextCursor"])
+        self.assertEqual(first["manifestVersion"], manifest_version)
+        self.assertFalse(first["restartRequired"])
+        item = first["items"][0]
+        self.assertEqual(item["title"], "Dune")
+        self.assertEqual(item["formats"], ["epub"])
+        f = item["files"][0]
+        self.assertEqual(f["id"], 10)
+        self.assertEqual(f["format"], "epub")
+        self.assertEqual(f["role"], "primary")
+        self.assertEqual(f["sizeBytes"], len(self.contents[1]))
+        self.assertEqual(f["fileHash"], partial_md5_bytes(self.contents[1]))
+        self.assertEqual(f["devicePath"], "Dune.epub")
+        second = self.service.catalog_manifest({"size": "2", "cursor": first["nextCursor"]})
+        self.assertEqual([i["id"] for i in second["items"]], [3, 4])
+        third = self.service.catalog_manifest({"size": "2", "cursor": second["nextCursor"]})
+        self.assertEqual([i["id"] for i in third["items"]], [6, 5])
+        self.assertFalse(third["hasNext"])
+        self.assertIsNone(third["nextCursor"])
+
+        # ids, filtros y author/series funcionan sobre el manifiesto
+        out = self.service.catalog_manifest({"ids": "5,2", "size": "5"})
+        self.assertEqual([i["id"] for i in out["items"]], [2, 5])
+        self.assertFalse(out["hasNext"])
+        out = self.service.catalog_manifest({"format": "pdf", "size": "5"})
+        self.assertEqual([i["id"] for i in out["items"]], [6])
+        out = self.service.catalog_manifest({"author": "Frank Herbert", "size": "5"})
+        self.assertEqual([i["id"] for i in out["items"]], [1, 2])
+        out = self.service.catalog_manifest({"series": "Dune", "size": "5"})
+        self.assertEqual([i["id"] for i in out["items"]], [1, 2])
+
+        bad = self.service.catalog_manifest({"cursor": "no-es-cursor"})
+        self.assertTrue(bad["restartRequired"])
+        self.assertEqual(bad["items"], [])
+        self.assertEqual(bad["manifestVersion"], manifest_version)
+        self.store.set_meta("library_version", "lv-otra")
+        stale = self.service.catalog_manifest({"cursor": first["nextCursor"], "size": "2"})
+        self.assertTrue(stale["restartRequired"])
+        self.assertEqual(stale["manifestVersion"], "lv-otra")
+        self.assertEqual(stale["items"], [])
+
+    def test_dashboard_and_dashboard_sections(self):
+        today = datetime.now(timezone.utc).date().isoformat()
+        self.state.days_stats = {
+            "rows": [{"day": today, "sessions": 2}],
+            "streaks": {"current": 1, "longest": 4, "readingDays": 1},
+        }
+        dashboard = self.service.catalog_dashboard()
+        self.assertEqual(dashboard["displayName"], "Admin")
+        self.assertTrue(dashboard["generatedAt"].endswith("Z"))
+        self.assertEqual([s["id"] for s in dashboard["continueReading"]], [1, 4])
+        self.assertEqual([s["id"] for s in dashboard["finishedThisYear"]], [2])
+        self.assertEqual(dashboard["finishedThisYear"][0]["finishedOn"], "2026-11-01")
+        self.assertEqual(len(dashboard["discover"]), 6)
+        self.assertEqual(dashboard["totalBooks"], 6)
+        self.assertEqual(dashboard["bookCount"], 6)
+        self.assertEqual(dashboard["browseCounts"], {
+            "series": 3, "authors": 4, "collections": 1, "smartScopes": 1,
+            "libraries": 1, "inProgress": 2,
+        })
+        self.assertEqual(dashboard["libraries"], [{"id": 1, "title": "Pruebas"}])
+        self.assertEqual(dashboard["readingStreak"], {
+            "currentStreak": 1, "longestStreak": 4,
+            "lastSevenDays": [False, False, False, False, False, False, True],
+        })
+        for book in dashboard["continueReading"]:
+            self.assertIn("progressPercentage", book)
+            self.assertTrue(book["hasCover"])
+            self.assertIn("coverVersion", book)
+
+        discover = self.service.catalog_dashboard_discover()
+        self.assertEqual({b["id"] for b in discover["discover"]}, {1, 2, 3, 4, 5, 6})
+
+        up = self.service.catalog_dashboard_section("up-next-in-series")
+        self.assertEqual(up["section"]["type"], "up-next-in-series")
+        self.assertEqual([b["id"] for b in up["section"]["books"]], [1])
+        self.service.catalog_set_read_status(3, {"status": "want_to_read"})
+        want = self.service.catalog_dashboard_section("want-to-read")
+        self.assertEqual(want["section"]["type"], "want-to-read")
+        self.assertEqual([b["id"] for b in want["section"]["books"]], [3])
+        with self.assertRaises(BridgeError) as ctx:
+            self.service.catalog_dashboard_section("inventada")
+        self.assertEqual(ctx.exception.status, 404)
+
     def test_http_catalog_routes_and_binary(self):
         server = BridgeServer(("127.0.0.1", 0), self.service, self.config)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -508,6 +597,25 @@ class CatalogTests(CatalogTestBase):
         st, data = call("PUT", "/plugin/catalog/books/1/rating", {"rating": None})[:2]
         self.assertEqual(st, 200)
         self.assertEqual(data, {"rating": None})
+
+        st, data, _ = call("GET", "/plugin/catalog/manifest?size=2")
+        self.assertEqual(st, 200)
+        self.assertEqual([i["id"] for i in data["items"]], [1, 2])
+        self.assertTrue(data["hasNext"])
+        self.assertTrue(data["nextCursor"])
+        st, data, _ = call("GET", "/plugin/catalog/dashboard")
+        self.assertEqual(st, 200)
+        self.assertEqual([b["id"] for b in data["continueReading"]], [1, 4])
+        self.assertIn("browseCounts", data)
+        st, data, _ = call("GET", "/plugin/catalog/dashboard/discover")
+        self.assertEqual(st, 200)
+        self.assertEqual(len(data["discover"]), 6)
+        st, data, _ = call("GET", "/plugin/catalog/dashboard/sections/up-next-in-series")
+        self.assertEqual(st, 200)
+        self.assertEqual(data["section"]["type"], "up-next-in-series")
+        self.assertEqual([b["id"] for b in data["section"]["books"]], [1])
+        st, _, _ = call("GET", "/plugin/catalog/dashboard/sections/inventada")
+        self.assertEqual(st, 404)
 
         # Sin credenciales no se expone nada.
         st, _, _ = call("GET", "/plugin/catalog/root", headers={})

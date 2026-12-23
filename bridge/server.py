@@ -25,7 +25,7 @@ class BridgeServer(ThreadingHTTPServer):
 
 
 class BridgeHandler(BaseHTTPRequestHandler):
-    server_version = "bookbridgeGR/0.6"
+    server_version = "bookbridgeGR/0.7"
     protocol_version = "HTTP/1.1"
 
     @property
@@ -192,6 +192,19 @@ class BridgeHandler(BaseHTTPRequestHandler):
                 and sub[2].isdigit() and sub[3] == "photo":
             self._require_auth()
             return self._binary(self.service.catalog_author_photo(int(sub[2])))
+        if method == "GET" and sub == ["catalog", "manifest"]:
+            self._require_auth()
+            return self._json(200, self.service.catalog_manifest(query))
+        if method == "GET" and sub == ["catalog", "dashboard"]:
+            self._require_auth()
+            return self._json(200, self.service.catalog_dashboard())
+        if method == "GET" and sub == ["catalog", "dashboard", "discover"]:
+            self._require_auth()
+            return self._json(200, self.service.catalog_dashboard_discover())
+        if method == "GET" and len(sub) == 4 and sub[:3] == ["catalog", "dashboard", "sections"]:
+            self._require_auth()
+            return self._json(200, self.service.catalog_dashboard_section(
+                urllib.parse.unquote(sub[3])))
         if method == "GET" and len(sub) == 3 and sub[:2] == ["catalog", "sections"]:
             self._require_auth()
             return self._json(200, self.service.catalog_section(

@@ -50,6 +50,7 @@ class FakeState:
         self.author_photo_bytes = b"\xff\xd8\xff\xe0fake-photo"
         self.requests = []
         self.refresh_delay_fail = False
+        self.days_stats = None
 
     def add_book(self, book_id, title, content: bytes, read_status="UNSET", rating=None,
                  book_type="EPUB", authors=None, series_name=None, series_number=None,
@@ -320,6 +321,19 @@ class FakeGrimmory:
                         return
                     user = dict(fake.state.koreader_user)
                     _json(self, 200, user)
+                    return
+                if path == "/api/v1/users/me":
+                    if not self._need_jwt():
+                        return
+                    _json(self, 200, {"id": 1, "username": "admin", "name": "Admin"})
+                    return
+                if path == "/api/v1/stats/reading/days":
+                    if not self._need_jwt():
+                        return
+                    stats = fake.state.days_stats or {
+                        "rows": [], "streaks": {"current": 0, "longest": 0, "readingDays": 0},
+                    }
+                    _json(self, 200, stats)
                     return
                 if path == "/api/v1/books/page":
                     if not self._need_jwt():

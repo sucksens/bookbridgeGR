@@ -115,8 +115,8 @@ class BridgeTests(unittest.TestCase):
     # -------------------------------------------------------- versión/paquete
     def test_version_and_package(self):
         info = self.service.version_info()
-        self.assertEqual(info["pluginVersion"], "0.6.0")
-        self.assertEqual(info["serverVersion"], "0.6.0")
+        self.assertEqual(info["pluginVersion"], "0.7.0")
+        self.assertEqual(info["serverVersion"], "0.7.0")
         for capability in ("bookStateEditTimes", "sidecarState", "annotationPendingBooks", "bookmarkSync"):
             self.assertIn(capability, info["capabilities"])
         self.assertTrue(info["serverVersion"])

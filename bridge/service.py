@@ -35,10 +35,11 @@ GRIM_TO_PLUGIN = {
 }
 PLUGIN_STATUSES = tuple(STATUS_TO_GRIM.keys())
 
-# Capacidades anunciadas. Las de F5 (manifiesto masivo, tablero) aún no.
+# Capacidades anunciadas (F2–F5).
 CAPABILITIES = [
     "bookStateEditTimes", "sidecarState", "annotationPendingBooks", "bookmarkSync",
     "catalogListsV2", "catalogPublishedSort", "catalogBooksQuery", "catalogDeviceBooks",
+    "catalogBulkManifest", "catalogDashboardSections",
 ]
 
 
@@ -159,6 +160,18 @@ class BridgeService:
 
     def catalog_book(self, book_id: int, query=None) -> dict:
         return self.catalog.book_detail(book_id, query or {})
+
+    def catalog_manifest(self, query=None) -> dict:
+        return self.catalog.manifest(query or {})
+
+    def catalog_dashboard(self) -> dict:
+        return self.catalog.dashboard()
+
+    def catalog_dashboard_discover(self) -> dict:
+        return self.catalog.dashboard_discover()
+
+    def catalog_dashboard_section(self, section_type: str) -> dict:
+        return self.catalog.dashboard_section(section_type)
 
     def catalog_file_download(self, file_id: int):
         return self.catalog.file_download(file_id)

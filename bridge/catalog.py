@@ -1,8 +1,13 @@
-"""Catálogo del puente bookbridgeGR (F4) sobre la API de Grimmory 3.7.0."""
+"""Catálogo del puente bookbridgeGR (F4–F5) sobre la API de Grimmory 3.7.0."""
 from __future__ import annotations
 
+import base64
 import hashlib
+import json
+import random
+import time
 import unicodedata
+from datetime import datetime, timezone
 
 from .errors import BridgeError
 from .grimmory import GrimmoryError, NotLinkedError, partial_md5_bytes
@@ -142,6 +147,7 @@ class Catalog:
         self.client = service.client
         self.store = service.store
         self.config = service.config
+        self._size_cache = {}
 
     # ----------------------------------------------------------- utilidades
     def _call(self, fn, *args):
@@ -301,6 +307,12 @@ class Catalog:
         collections = self._collections_for(book_id, ctx)
         if collections:
             summary["collections"] = collections
+        plugin_status = summary["readStatus"]
+        finished_raw = book.get("dateFinished") or (
+            book.get("lastReadTime") if plugin_status in ("read", "skimmed") else None
+        )
+        if isinstance(finished_raw, str) and len(finished_raw) >= 10:
+            summary["finishedOn"] = finished_raw[:10]
         return summary
 
     # ---------------------------------------------------------------- root
@@ -313,6 +325,141 @@ class Catalog:
             {"section": "series", "title": "Series"},
             {"section": "shelves", "title": "Shelves"},
         ]}
+
+    # ------------------------------------------------------------ tablero F5
+    def _summaries_ctx(self):
+        books = self._books()
+        shelves = self._shelves()
+        want_ids, want_sid = self._want_ids(shelves)
+        ctx = {"shelves": shelves, "want_ids": want_ids, "want_shelf_id": want_sid,
+               "shelf_map": None}
+        pairs = [(book, self._summary(book, ctx)) for book in books]
+        return books, shelves, ctx, pairs
+
+    @staticmethod
+    def _now_iso() -> str:
+        return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    def _streak(self, year: int):
+        fallback = {"currentStreak": 0, "longestStreak": 0, "lastSevenDays": [False] * 7}
+        try:
+            data = self.client.reading_days(year)
+        except (NotLinkedError, GrimmoryError):
+            return fallback
+        rows = data.get("rows") if isinstance(data, dict) else None
+        streaks = data.get("streaks") if isinstance(data, dict) else None
+        active = set()
+        if isinstance(rows, list):
+            for row in rows:
+                if isinstance(row, dict) and isinstance(row.get("day"), str):
+                    if int(row.get("sessions") or 0) > 0:
+                        active.add(row["day"])
+        streaks = streaks if isinstance(streaks, dict) else {}
+        today = datetime.now(timezone.utc).date()
+        last_seven = []
+        for offset in range(6, -1, -1):
+            day = today.fromordinal(today.toordinal() - offset).isoformat()
+            last_seven.append(day in active)
+        return {
+            "currentStreak": int(streaks.get("current") or 0),
+            "longestStreak": int(streaks.get("longest") or 0),
+            "lastSevenDays": last_seven,
+        }
+
+    def dashboard(self) -> dict:
+        books, shelves, ctx, pairs = self._summaries_ctx()
+        summaries = [s for _b, s in pairs]
+        total = len(summaries)
+        year = datetime.now(timezone.utc).year
+        in_progress = [s for s in summaries if _bucket_of_book(s) == "reading"]
+        in_progress.sort(key=lambda s: (s.get("lastReadAt") or "", s["id"]), reverse=True)
+        finished = [s for s in summaries
+                    if s["readStatus"] in ("read", "skimmed")
+                    and str(s.get("finishedOn") or s.get("lastReadAt") or "").startswith(str(year))]
+        finished.sort(key=lambda s: (s.get("finishedOn") or s.get("lastReadAt") or "", s["id"]),
+                      reverse=True)
+        discover = list(summaries)
+        random.shuffle(discover)
+        libraries = self._libraries()
+        try:
+            magic = self._call(self.client.list_magic_shelves)
+            magic = [s for s in magic if isinstance(s, dict)]
+        except BridgeError:
+            magic = []
+        display = ""
+        try:
+            me = self.client.get_current_user()
+            display = str(me.get("name") or me.get("username") or "")
+        except (NotLinkedError, GrimmoryError):
+            display = ""
+        if not display:
+            account = self.store.get_account() or {}
+            display = str(account.get("username") or "Reader")
+        series_names = {s.get("seriesName") for s in summaries if s.get("seriesName")}
+        author_names = set()
+        for s in summaries:
+            for name in s.get("authors") or []:
+                author_names.add(_fold(name))
+        return {
+            "displayName": display,
+            "generatedAt": self._now_iso(),
+            "continueReading": in_progress[:12],
+            "finishedThisYear": finished[:12],
+            "discover": discover[:12],
+            "libraries": [{"id": lib.get("id"), "title": str(lib.get("name") or "")}
+                          for lib in libraries],
+            "totalBooks": total,
+            "bookCount": total,
+            "browseCounts": {
+                "series": len(series_names),
+                "authors": len(author_names),
+                "collections": len(shelves),
+                "smartScopes": len(magic),
+                "libraries": len(libraries),
+                "inProgress": len(in_progress),
+            },
+            "readingStreak": self._streak(year),
+        }
+
+    def dashboard_discover(self) -> dict:
+        _books, _shelves, _ctx, pairs = self._summaries_ctx()
+        summaries = [s for _b, s in pairs]
+        random.shuffle(summaries)
+        return {"discover": summaries[:12]}
+
+    def dashboard_section(self, section_type: str) -> dict:
+        section_type = str(section_type or "").strip()
+        _books, _shelves, _ctx, pairs = self._summaries_ctx()
+        pairs = [(b, s) for b, s in pairs]
+        if section_type == "want-to-read":
+            books = [s for _b, s in pairs if s["readStatus"] == "want_to_read"]
+            books.sort(key=lambda s: (_fold(s.get("title")), s["id"]))
+            return {"section": {"type": section_type, "books": books[:12]}}
+        if section_type == "up-next-in-series":
+            groups = {}
+            for book, summary in pairs:
+                name = summary.get("seriesName")
+                if name:
+                    groups.setdefault(name, []).append((book, summary))
+            out = []
+            for name, members in sorted(groups.items(), key=lambda kv: _fold(kv[0])):
+                members.sort(key=lambda pair: (
+                    pair[1].get("seriesIndex") is None,
+                    pair[1].get("seriesIndex") if pair[1].get("seriesIndex") is not None else 0,
+                    _fold(pair[1].get("title")),
+                ))
+                states = [s["readStatus"] for _b, s in members]
+                if not any(st in ("reading", "rereading", "on_hold", "read", "skimmed") for st in states):
+                    continue
+                reading = next((s for _b, s in members if s["readStatus"] in ("reading", "rereading", "on_hold")), None)
+                if reading:
+                    out.append(reading)
+                    continue
+                nxt = next((s for _b, s in members if s["readStatus"] not in ("read", "skimmed")), None)
+                if nxt:
+                    out.append(nxt)
+            return {"section": {"type": section_type, "books": out[:12]}}
+        raise BridgeError(404, "Sección de tablero no encontrada")
 
     # ----------------------------------------------------------- listas
     def _base_ctx(self, need_shelf_map: bool = False):
@@ -570,7 +717,86 @@ class Catalog:
             summary["hasPhoto"] = False
         return summary
 
-    # --------------------------------------------------------- secciones
+    # -------------------------------------------------------- manifiesto F5
+    def _manifest_version(self) -> str:
+        version = self.store.get_meta("library_version")
+        if version:
+            return str(version)
+        try:
+            return str(self.service.ensure_index())
+        except BridgeError:
+            return "lv-empty"
+
+    @staticmethod
+    def _encode_cursor(version: str, offset: int) -> str:
+        raw = json.dumps({"v": version, "o": int(offset)}, separators=(",", ":")).encode("utf-8")
+        return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+    @staticmethod
+    def _decode_cursor(text: str):
+        try:
+            padded = text + "=" * (-len(text) % 4)
+            data = json.loads(base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8"))
+            if not isinstance(data, dict):
+                return None
+            offset = data.get("o")
+            if not isinstance(offset, int) or offset < 0 or not isinstance(data.get("v"), str):
+                return None
+            return data["v"], offset
+        except Exception:
+            return None
+
+    def manifest(self, params: dict) -> dict:
+        params = params if isinstance(params, dict) else {}
+        version = self._manifest_version()
+        offset = 0
+        cursor_text = _text(params, "cursor")
+        if cursor_text:
+            decoded = self._decode_cursor(cursor_text)
+            if decoded is None:
+                return {"items": [], "hasNext": False, "nextCursor": None,
+                        "manifestVersion": version, "restartRequired": True}
+            cursor_version, offset = decoded
+            if cursor_version != version:
+                return {"items": [], "hasNext": False, "nextCursor": None,
+                        "manifestVersion": version, "restartRequired": True}
+        size = _int(params, "size", 100) or 100
+        size = max(1, min(size, 500))
+        query = dict(params)
+        query["offset"] = str(offset)
+        query["size"] = str(size)
+        query.pop("page", None)
+        page = self.books(query)
+        books_by_id = {int(b["id"]): b for b in self._books()}
+        items = []
+        for summary in page["items"]:
+            book = books_by_id.get(int(summary["id"]))
+            if not book:
+                continue
+            item = dict(summary)
+            item["files"] = self._manifest_files(book)
+            items.append(item)
+        next_offset = offset + len(items)
+        has_next = bool(page.get("hasNext")) and len(items) > 0
+        return {
+            "items": items,
+            "hasNext": has_next,
+            "nextCursor": self._encode_cursor(version, next_offset) if has_next else None,
+            "manifestVersion": version,
+            "restartRequired": False,
+        }
+
+    def _manifest_files(self, book: dict):
+        primary = book.get("primaryFile")
+        files = []
+        if isinstance(primary, dict) and primary.get("id") is not None:
+            files.append(self._file_descriptor(int(book["id"]), primary, "primary"))
+        for alt in book.get("alternativeFormats") or []:
+            if isinstance(alt, dict) and alt.get("id") is not None:
+                files.append(self._file_descriptor(int(book["id"]), alt, "content"))
+        return files
+
+    # ---------------------------------------------------------- secciones
     def section(self, section: str, params: dict) -> dict:
         params = params if isinstance(params, dict) else {}
         section = str(section or "").strip()
@@ -979,6 +1205,20 @@ class Catalog:
             out["seriesMembers"] = series_members
         return out
 
+    def _exact_size(self, book_id: int):
+        now = time.time()
+        cached = self._size_cache.get(int(book_id))
+        if cached and now - cached[0] < 300:
+            return cached[1]
+        try:
+            size = self.client.content_length(int(book_id))
+        except (NotLinkedError, GrimmoryError):
+            return None
+        if isinstance(size, int) and size > 0:
+            self._size_cache[int(book_id)] = (now, size)
+            return size
+        return None
+
     def _file_descriptor(self, book_id: int, file_obj: dict, role: str) -> dict:
         fid = int(file_obj["id"])
         meta_format = str(file_obj.get("extension") or file_obj.get("bookType") or "").lower()
@@ -989,11 +1229,7 @@ class Catalog:
             "sourceMediaOverlayAvailable": False,
         }
         if role == "primary":
-            size = None
-            try:
-                size = self.client.content_length(book_id)
-            except (NotLinkedError, GrimmoryError):
-                size = None
+            size = self._exact_size(book_id)
             if isinstance(size, int) and size > 0:
                 desc["sizeBytes"] = size
             hash_rec = self.store.hash_for_file(fid)

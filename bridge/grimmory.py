@@ -400,6 +400,16 @@ class GrimmoryClient:
             return data["content"]
         raise GrimmoryError(502, "Respuesta inesperada de Grimmory al listar SmartScopes")
 
+    def get_current_user(self) -> dict:
+        code, data, _ = self.request("GET", "/api/v1/users/me")
+        self._expect(code, data, (200,), "No se pudo leer el usuario de Grimmory")
+        return data if isinstance(data, dict) else {}
+
+    def reading_days(self, year: int) -> dict:
+        code, data, _ = self.request("GET", f"/api/v1/stats/reading/days?year={int(year)}")
+        self._expect(code, data, (200,), "No se pudieron leer las estadísticas de lectura")
+        return data if isinstance(data, dict) else {}
+
     def magic_shelf_book_ids(self, shelf_id: int):
         ids = []
         for page in range(500):
