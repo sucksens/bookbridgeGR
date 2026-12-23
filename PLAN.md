@@ -3,7 +3,7 @@
 > Plugin de KOReader para Grimmory 3.7.0 mediante un puente externo · **manera B (API)**
 > Versión 2 · 2026-12-23 · Uso personal
 >
-> **Estado:** entorno Docker levantado y **fases 0–3** completadas el 2026-12-23: **F0** entorno, **F1** bifurcación y renombrado del plugin (`v0.3.1`, 128/128), **F2** puente `bookbridgeGR` (enlace, índice hash, progreso y estado/valoración) y **F3** (`v0.5.2`): estadísticas de lectura como sesiones, conversor xpointer ↔ CFI, intercambio bidireccional de subrayados y marcadores con acuses y capacidades. Resultados en `docs/entorno-local.md` §9, `koreader-plugin/README.md` y `bridge/README.md`. Siguiente: F4 (catálogo).
+> **Estado:** entorno Docker levantado y **fases 0–4** completadas el 2026-12-23: **F0** entorno, **F1** bifurcación y renombrado del plugin (`v0.3.1`, 128/128), **F2** puente `bookbridgeGR` (enlace, índice hash, progreso y estado/valoración), **F3** (`v0.5.2`): estadísticas de lectura como sesiones, conversor xpointer ↔ CFI, intercambio bidireccional de subrayados y marcadores con acuses y capacidades; y **F4** (`v0.6.0`): catálogo completo (raíz, listas con orden/filtros/búsqueda, secciones de autores/series/estanterías, `books/device`, ficha, descargas, miniaturas/fotos y cambios de estado/valoración). Resultados en `docs/entorno-local.md` §9, `koreader-plugin/README.md` y `bridge/README.md`. Siguiente: F5 (tablero y manifiesto).
 
 ## 0. Decisiones tomadas y resumen
 
@@ -412,11 +412,18 @@ Tomadas al cerrar F3:
 - **Capacidades anunciadas:** `bookStateEditTimes`, `sidecarState`, `annotationPendingBooks`, `bookmarkSync`. No se anuncia `annotationExchangeLongText` (Grimmory limita el texto a 5000 caracteres).
 - **Separación de notas y anotaciones:** los subrayados, sus notas y los marcadores van a `/api/v1/annotations` y `/api/v1/bookmarks` (visibles en **Notebook**). La pestaña **Notes** del detalle del libro (`/api/v1/book-notes`) se deja intacta para notas o reseñas personales escritas en Grimmory; el puente no la lee ni la escribe. `book_notes_v2` tampoco se usa.
 
+Tomadas al cerrar F4:
+
+- **Catálogo:** las listas, secciones y la ficha se construyen en el puente combinando `/api/v1/books/page` (índice completo paginado), `/api/v1/authors`, `/api/v1/shelves`, `/api/v1/libraries`, `/api/v1/books/{id}?withDescription=true` y `/api/v1/app/shelves/magic`; los filtros, orden, búsqueda, `ids`/`excludeIds`, paginación y buckets A–Z se resuelven en Python para respetar la semántica del plugin. Se anuncian `catalogListsV2`, `catalogPublishedSort`, `catalogBooksQuery` y `catalogDeviceBooks`. `catalogBulkManifest` y `catalogDashboardSections` quedan para F5.
+- **«Quiero leer»:** se representa con una estantería de Grimmory configurable (`BRIDGE_WANT_TO_READ_SHELF`, por defecto `Quiero leer`), creada al primer uso; se asigna el libro y se deja el estado `UNSET`. Cambiar a otro estado la retira de la estantería.
+- **Descargas y media:** se proxean desde Grimmory con tamaño exacto (`HEAD /content`) y `x-bookbridgegr-file-hash` calculado sobre los bytes; miniaturas de libro y fotos de autor salen de `/api/v1/media/...`. No se anuncian variantes de entrega.
+- **Acciones del catálogo:** `PUT read-status` y `rating` escriben en Grimmory (`/books/status`, `/books/personal-rating`, `/books/reset-personal-rating`); comparten el almacén de estado del libro con F2.
+
 Pendientes:
 
-1. **«Quiero leer» (F4):** ¿se asocia a una estantería por nombre, o se oculta?
-2. **Reseñas personales:** Grimmory no las tiene; se responde `reviewNoteSet: false`.
-3. **Catálogo (F4):** endpoints de listas, ficha, descargas, miniaturas, `read-status` y `rating`; hoy `catalog/root` devuelve secciones vacías.
+1. **F5 (tablero y manifiesto):** `catalog/dashboard`, `discover`, `sections/{tipo}`, `catalog/manifest` y manifiesto de libros en dispositivo; decidir qué partes del tablero se cubren con `/api/v1/stats/*` y cuáles vacías.
+2. **F6 (endurecimiento):** cola persistente, reintentos/retroceso, caché de catálogo si la biblioteca es grande y copia de seguridad del registro.
+3. **Prueba en Kindle real:** flujo completo de apertura/suspensión, descarga desde catálogo y autoactualización.
 
 ## Anexos
 

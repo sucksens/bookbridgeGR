@@ -9,7 +9,7 @@ Uso personal. Proyecto en construcción: ver `PLAN.md`.
 | Pieza | Dónde | Estado |
 |---|---|---|
 | Plugin de KOReader | `koreader-plugin/bookbridgegr.koplugin/` | F1 hecha: bifurcación, renombrado, atribución (128/128 pruebas) |
-| Puente | `bridge/` | F2–F3 hechas: enlace de cuenta, índice hash, progreso, estado/valoración, sesiones de lectura, subrayados y marcadores |
+| Puente | `bridge/` | F2–F4 hechas: enlace de cuenta, índice hash, progreso, estado/valoración, sesiones de lectura, subrayados, marcadores y catálogo completo |
 | Entorno local (Docker Compose) | `docker-compose.yml`, `tools/koreader/` | F0 validada; puente incluido en el perfil `bridge` |
 
 - **Manera B**: el puente habla con la API REST de Grimmory y con sus endpoints kosync nativos. No escribe en la base de datos.
@@ -44,7 +44,7 @@ python -m unittest discover -s bridge/tests -v
 
 - `PLAN.md` — plan de implementación, fases y decisiones.
 - `docs/entorno-local.md` — entorno Docker, KOReader local y resultados de las fases.
-- `bridge/README.md` — contrato del puente, enlace de cuenta, conversor y reglas.
+- `bridge/README.md` — contrato del puente, enlace de cuenta, conversor, reglas y catálogo.
 - `docs/referencia-plugin-bookorbit.md` — contrato HTTP y arquitectura del plugin original.
 - `docs/inventario-grimmory-3.7.0.md` — API, autenticación y esquema de Grimmory 3.7.0.
 

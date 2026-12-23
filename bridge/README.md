@@ -1,4 +1,4 @@
-# Puente bookbridgeGR (F2–F3)
+# Puente bookbridgeGR (F2–F4)
 
 Servicio externo que implementa el contrato HTTP del plugin `bookbridgeGR` y lo traduce a la API REST de **Grimmory 3.7.0** (manera B: no escribe en la base de datos). Python 3.13, solo biblioteca estándar.
 
@@ -12,7 +12,7 @@ docker compose --profile bridge up -d --build
 - Salud: `/healthz`.
 - Datos persistentes: volumen `bridge-data` (`/data/bridge.sqlite3`).
 - La biblioteca de pruebas se monta en `/books:ro` para el conversor de posiciones; si un EPUB no está ahí, se descarga por API y se cachea en memoria.
-- Variables: `GRIMMORY_BASE_URL` (por defecto `http://grimmory:6060`), `BRIDGE_DATA_DIR`, `BRIDGE_SECRET`, `BRIDGE_PORT`, `BRIDGE_PLUGIN_DIR`, `BRIDGE_INDEX_TTL`, `BRIDGE_INDEX_REFETCH_MIN`.
+- Variables: `GRIMMORY_BASE_URL` (por defecto `http://grimmory:6060`), `BRIDGE_DATA_DIR`, `BRIDGE_SECRET`, `BRIDGE_PORT`, `BRIDGE_PLUGIN_DIR`, `BRIDGE_INDEX_TTL`, `BRIDGE_INDEX_REFETCH_MIN`, `BRIDGE_WANT_TO_READ_SHELF` (nombre de la estantería para «Quiero leer», por defecto `Quiero leer`).
 
 En local sin Docker (desde la raíz del repo):
 
@@ -30,7 +30,7 @@ Bajo `/api/v1/koreader`, con `x-auth-user` / `x-auth-key` (usuario KOReader y MD
 | `GET /syncs/progress/{hash}` | Progreso nativo de Grimmory (`GET /api/koreader/syncs/progress/{hash}`) |
 | `PUT /syncs/progress` | Reenvía a `PUT /api/koreader/syncs/progress`: Grimmory guarda el xpointer, convierte a CFI y actualiza estado |
 | `POST /plugin/match-check` | Índice `current_hash` → libro/archivo/tipo construido por API con peticiones `Range` (opción B3); `positionCompatible` es `false` para libros que no son EPUB; devuelve `libraryVersion` |
-| `GET /plugin/version` | `serverVersion` (`0.5.2`), `pluginVersion` (leído de `main.lua`) y `capabilities` (`bookStateEditTimes`, `sidecarState`, `annotationPendingBooks`, `bookmarkSync`) |
+| `GET /plugin/version` | `serverVersion` (`0.6.0`), `pluginVersion` (leído de `main.lua`) y `capabilities` (`bookStateEditTimes`, `sidecarState`, `annotationPendingBooks`, `bookmarkSync`, `catalogListsV2`, `catalogPublishedSort`, `catalogBooksQuery`, `catalogDeviceBooks`) |
 | `GET /plugin/package` | Zip de `bookbridgegr.koplugin` (`main.lua` bajo `bookbridgegr.koplugin/`) |
 | `POST /plugin/page-stats` | Eventos por página → sesiones de lectura en Grimmory (`POST /api/v1/reading-sessions`) |
 | `POST /plugin/annotations/exchange` | Subida de subrayados locales, detección de borrados por `keys` y entrega de cambios de Grimmory (`toApply.add/edit/delete`) |
@@ -41,7 +41,17 @@ Bajo `/api/v1/koreader`, con `x-auth-user` / `x-auth-key` (usuario KOReader y MD
 | `POST /plugin/book-states` | Estado y valoración en ambos sentidos, regla de conflicto por fecha; `reviewNoteSet: false` |
 | `POST /plugin/progress` | Progreso masivo (lotes de 100 del barrido) |
 | `POST /plugin/sweeps` | Registra el resumen y devuelve `libraryVersion` |
-| `GET /plugin/catalog/root` | `{"sections": []}` (el catálogo llega en F4) |
+| `GET /plugin/catalog/root` | Menú del catálogo: `continue-reading`, `recent`, `all-books`, `authors`, `series`, `shelves` |
+| `GET /plugin/catalog/books` | Lista paginada de libros con orden, filtros, búsqueda, `ids`, `offset` y `buckets` A–Z |
+| `POST /plugin/catalog/books/query` | Igual que la lista, aceptando `excludeIds` («No está en este dispositivo») |
+| `POST /plugin/catalog/books/device` | Entradas enriquecidas de los libros en el dispositivo (`ids` ≤ 200) y lista de estanterías |
+| `GET /plugin/catalog/sections/{section}` | Secciones `authors`, `series`, `libraries`, `collections` (estanterías de Grimmory), `smart-scopes` |
+| `GET /plugin/catalog/books/{id}` | Ficha completa con géneros, etiquetas, descripción, serie, relacionados, colecciones y archivos (`sizeBytes`, `fileHash`, `devicePath`) |
+| `GET /plugin/catalog/files/{id}/download` | Descarga el archivo primario desde Grimmory con `Content-Length` exacto y cabecera `x-bookbridgegr-file-hash` (MD5 parcial) |
+| `GET /plugin/catalog/books/{id}/thumbnail` | Miniatura JPEG proxeada de `/api/v1/media/book/{id}/thumbnail` |
+| `GET /plugin/catalog/authors/{id}/photo` | Foto del autor proxeada de `/api/v1/media/author/{id}/photo` |
+| `PUT /plugin/catalog/books/{id}/read-status` | Cambia el estado de lectura en Grimmory y devuelve `{"readStatus": ...}`; `want_to_read` usa la estantería `BRIDGE_WANT_TO_READ_SHELF` |
+| `PUT /plugin/catalog/books/{id}/rating` | Fija o borra (`null`) la valoración personal en Grimmory y devuelve `{"rating": ...}` |
 
 Cualquier otra ruta responde 404 (el plugin degrada lo que no anuncia). No se anuncia `annotationExchangeLongText`: el texto y la nota se recortan a 5000 caracteres (límite de Grimmory), el capítulo a 500 y el título de marcador a 255.
 
@@ -90,6 +100,16 @@ Cualquier otra ruta responde 404 (el plugin degrada lo que no anuncia). No se an
 - Los cambios hechos en la web se detectan releyendo el libro (`GET /api/v1/books/{id}`); la fecha de modificación del lado web no la expone la API, así que se registra el día en que el puente lo detecta.
 - Limitación conocida: las reseñas personales no tienen equivalente en Grimmory (`reviewNoteSet: false`).
 
+### Catálogo (`catalog`, F4)
+
+- **Listas**: el puente lee la biblioteca de Grimmory (`/api/v1/books/page` paginado), la mapea al vocabulario del plugin y hace en Python filtros, orden, búsqueda (`q` en título, autor, serie, ISBN, editorial y categorías), `ids`, `excludeIds`, paginación (`page` 1-based u `offset` 0-based) y `buckets` A–Z (índices 0-based sobre la lista completa ordenada). Las capacidades `catalogListsV2`, `catalogPublishedSort`, `catalogBooksQuery` y `catalogDeviceBooks` están anunciadas.
+- **Estados de lectura**: `UNSET/UNREAD→unread`, `READING/PARTIALLY_READ→reading`, `RE_READING→rereading`, `READ→read`, `PAUSED→on_hold`, `ABANDONED/WONT_READ→abandoned`. Filtros `unread`/`reading`/`finished` agrupan por cubos: `reading` incluye `on_hold` y `rereading`; `finished` incluye `read`, `skimmed` y `abandoned`.
+- **«Quiero leer» (`want_to_read`)**: se guarda como pertenencia a la estantería de Grimmory indicada por `BRIDGE_WANT_TO_READ_SHELF` (`Quiero leer` por defecto, se crea al primer uso). Se muestra como `want_to_read` mientras el estado de Grimmory sea `UNSET`/`UNREAD`; poner otro estado la quita de la estantería. `reading`, `on_hold`, `read`, `abandoned` y `unread` se mapean a `READING`, `PAUSED`, `READ`, `ABANDONED` y `UNSET`.
+- **Secciones**: `authors` y `series` se construyen desde los metadatos de los libros y la lista de autores de Grimmory (`/api/v1/authors`, con `authorId` y `hasPhoto` para las fotos); `seriesId` es un entero sintético estable derivado del nombre de la serie. `libraries`, `collections` (estanterías `/api/v1/shelves`) y `smart-scopes` (`/api/v1/app/shelves/magic`) son las estanterías de Grimmory. Se soportan `q`, `size`, `page`/`offset`, `sort=name|name_desc|books`, `filter=reading|finished` y `buckets`.
+- **Ficha**: los campos de la ficha del plugin se derivan de `/api/v1/books/{id}?withDescription=true`. `files` describe el archivo primario (y `alternativeFormats` si existen): `id`, `format`, `role`, `sizeBytes` (Content-Length exacto de `HEAD /content`), `fileHash` (MD5 parcial del índice B3), `devicePath`, `sourceSizeBytes`. `relatedSections` incluye `series` y `author`; `seriesMembers` va ordenado por índice de serie. Sin variantes de entrega (`readAloudDelivery*` no se anuncian).
+- **Descargas y miniaturas**: descarga y media se proxean desde Grimmory. La descarga responde 200 con el cuerpo exacto, `Content-Length` exacto y `x-bookbridgegr-file-hash` calculado sobre el archivo; miniaturas y fotos de autor exigen `Content-Type: image/*` y 200. No se anuncia `catalogBulkManifest`: la descarga masiva del plugin usa la enumeración paginada y la ficha (F5 añadirá `/catalog/manifest`). `catalog/dashboard` no existe aún y el plugin cae al menú raíz (F5).
+- **Notas**: la pestaña **Notes** del detalle sigue sin tocarse (reservada a reseñas personales); los subrayados y marcadores van a `/api/v1/annotations` y `/api/v1/bookmarks` (Notebook).
+
 ### Progreso
 
 El progreso sigue delegado en el endpoint kosync nativo de Grimmory, que convierte xpointer → CFI al guardar y CFI → xpointer al espejar el progreso web. El conversor propio se usa para subrayados y marcadores.
@@ -100,6 +120,6 @@ El progreso sigue delegado en el endpoint kosync nativo de Grimmory, que convier
 python -m unittest discover -s bridge/tests -v
 ```
 
-26 pruebas: cifrado y registro; enlace/auth (rotación del refresh y recarga de credenciales); versión/paquete; índice hash por rangos con paginación; progreso; conflictos de estado/valoración; sesiones de lectura (deduplicación, agrupación, descarte y reintento); conversor xpointer ↔ CFI (puntos, rangos, índices por hermanos, forma heredada, errores); intercambio de subrayados y marcadores contra una Grimmory falsa (subida, edición, borrado en ambos lados, acuses verificados y sin verificar, identidad adoptada, túmulos, `positionIncompatible` para PDF, CFI duplicado); y servidor HTTP completo.
+33 pruebas: cifrado y registro; enlace/auth (rotación del refresh y recarga de credenciales); versión/paquete; índice hash por rangos con paginación; progreso; conflictos de estado/valoración; sesiones de lectura (deduplicación, agrupación, descarte y reintento); conversor xpointer ↔ CFI (puntos, rangos, índices por hermanos, forma heredada, errores); intercambio de subrayados y marcadores contra una Grimmory falsa (subida, edición, borrado en ambos lados, acuses verificados y sin verificar, identidad adoptada, túmulos, `positionIncompatible` para PDF, CFI duplicado); catálogo F4 (raíz, listas, orden, filtros, búsqueda, `excludeIds`, secciones de autores/series/estanterías, `books/device`, ficha, archivos, descarga con hash, miniaturas/fotos, `read-status` con `want_to_read`, `rating` y rutas HTTP); y servidor HTTP completo.
 
-Además se validó contra la instancia real de Grimmory 3.7.0 del compose: sesiones creadas y deduplicadas, anotaciones y marcadores subidos y recuperados con el CFI/xpointer esperado, edición web entregada como `edit`, anotación y marcador web entregados como `add` y acusados, y limpieza de los datos de prueba.
+Además se validó contra la instancia real de Grimmory 3.7.0 del compose: sesiones creadas y deduplicadas, anotaciones y marcadores subidos y recuperados con el CFI/xpointer esperado, edición web entregada como `edit`, anotación y marcador web entregados como `add` y acusados; y el catálogo completo (raíz, listas con buckets y filtros, secciones, ficha, descarga real de 717810 bytes con hash, miniatura y foto de autor, `books/device`, cambios de valoración/estado y `want_to_read` con estantería creada y eliminada al terminar).
