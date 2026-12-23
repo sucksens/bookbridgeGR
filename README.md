@@ -34,3 +34,12 @@ Los libros de prueba van en `libros_pruebas/` (no se versionan). Credenciales de
 - `docs/entorno-local.md` — entorno Docker, KOReader local y resultados de la Fase 0.
 - `docs/referencia-plugin-bookorbit.md` — contrato HTTP y arquitectura del plugin original.
 - `docs/inventario-grimmory-3.7.0.md` — API, autenticación y esquema de Grimmory 3.7.0.
+
+## Flujo de trabajo con Git
+
+- Todo cambio va en este repositorio local, en la rama `main`.
+- **Un commit por cambio importante**, no uno por hito: si dentro de una fase se tocan cosas independientes (p. ej. script de renombrado, página de atribución, adaptación de un módulo), cada una lleva su commit.
+- Mensajes con tipo y alcance: `feat(plugin): …`, `fix(puente): …`, `docs: …`, `test: …`, `chore: …`.
+- Las etiquetas (`v0.x.y`, anotadas) marcan los hitos y versiones que se quieran señalar; no sustituyen a los commits.
+- No se versionan: `.env`, `libros_pruebas/`, artefactos de compilación ni secretos.
+- Antes de cada commit: `git status` limpio de lo que no toca y pruebas que apliquen en verde.
