@@ -2,7 +2,7 @@
 
 Plugin de KOReader que sincroniza con **Grimmory 3.7.0** a través del puente `bookbridgeGR` (manera B: API REST de Grimmory).
 
-Es una **versión modificada** del plugin de KOReader de [BookOrbit](https://github.com/bookorbit/bookorbit), adaptada para hablar con el puente `bookbridgeGR` en lugar del servidor de BookOrbit. El contrato HTTP que usa el plugin (rutas `/api/v1/koreader/…`, cabeceras `x-auth-*` y `x-bookorbit-*`, nombres de campos y capacidades) es el mismo del original.
+Es una **versión modificada** del plugin de KOReader de [BookOrbit](https://github.com/bookorbit/bookorbit), adaptada para hablar con el puente `bookbridgeGR` en lugar del servidor de BookOrbit. Conserva las rutas (`/api/v1/koreader/…`), cabeceras `x-auth-*`, nombres de campo y capacidades del original; los nombres propios de red se renombraron: cabeceras `x-bookorbit-*` → `x-bookbridgegr-*` y centinela `bookorbit-web` → `bookbridgegr-web`. El puente `bookbridgeGR` implementa esos nombres.
 
 ## Avisos legales y atribución
 

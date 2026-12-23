@@ -4,6 +4,8 @@ Fuente: `bookorbit/bookorbit`, carpeta `koreader-plugin/`, rama `main` (analizad
 
 Este documento reúne dos análisis del código fuente, hechos con lectura directa archivo por archivo. Es la base de evidencia del plan (`../PLAN.md`).
 
+> **Nota sobre la bifurcación bookbridgeGR.** Este documento describe el plugin y el contrato **originales** de BookOrbit (upstream). En la bifurcación se renombraron los nombres propios de red: las cabeceras `x-bookorbit-*` son ahora `x-bookbridgegr-*` y el centinela `bookorbit-web` es `bookbridgegr-web`. El resto de rutas, cabeceras `x-auth-*`, cuerpos y campos es igual. Ver `../koreader-plugin/UPSTREAM.md` y `../PLAN.md`.
+
 Leyenda de las citas:
 - `P/<archivo>:<línea>` → `koreader-plugin/bookorbit.koplugin/<archivo>`, línea indicada.
 - `S/<archivo>:<línea>` → `koreader-plugin/spec/<archivo>`, línea indicada.

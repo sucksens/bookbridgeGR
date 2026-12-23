@@ -125,7 +125,7 @@ El plugin de BookOrbit es **AGPL-3.0 con términos adicionales no permisivos** (
 - `x-auth-user` y `x-auth-key` en todas las peticiones, incluidas las descargas.
 - Sondeo de login: `GET /api/v1/koreader/users/auth` → 200 con credenciales válidas; **401 o 403** sin ellas (un 404 le dice al plugin «no es un servidor compatible»).
 - El plugin nunca envía más de 900 KiB por petición. JSON con arrays vacíos como `[]`.
-- Descargas: código 200 exacto, `Content-Length` exacto, cabecera `x-bookorbit-file-hash` con el MD5 parcial del archivo.
+- Descargas: código 200 exacto, `Content-Length` exacto, cabecera `x-bookbridgegr-file-hash` con el MD5 parcial del archivo.
 - Con un 401 el plugin **no** cierra sesión: solo avisa. El puente no debe esperar que el usuario vuelva a iniciar sesión solo.
 
 ### 4.2 Endpoints por prioridad
@@ -161,7 +161,7 @@ Mientras no exista el catálogo, el puente responde a sus rutas con listas vací
 
 **Emparejamiento (`match-check`).** Recibe hasta 500 hashes y devuelve por cada uno `bookId`, `bookFileId` y `positionCompatible: true`. Emparejar por hash exacto implica mismo archivo, así que las posiciones son compatibles. Devuelve también `libraryVersion`: un token que cambia cuando cambia la biblioteca, para que el plugin no repita la consulta durante 24 h.
 
-**Progreso.** `percentage` viaja de 0 a 1. `progress` es una cadena opaca: un xpointer en documentos reflowables, o el número de página en paginados. Vacío = «salta por porcentaje», y el plugin lo admite: es la salida cuando el puente no pueda convertir una posición. El conflicto lo decide el plugin con marcas de tiempo. Para comunicar un reinicio hecho en la web, el puente sirve el centinela `device = "web"`, `device_id = "bookorbit-web"`, `percentage = 0`, `progress` = `"1"` o `"/body/DocFragment[1]/body"`.
+**Progreso.** `percentage` viaja de 0 a 1. `progress` es una cadena opaca: un xpointer en documentos reflowables, o el número de página en paginados. Vacío = «salta por porcentaje», y el plugin lo admite: es la salida cuando el puente no pueda convertir una posición. El conflicto lo decide el plugin con marcas de tiempo. Para comunicar un reinicio hecho en la web, el puente sirve el centinela `device = "web"`, `device_id = "bookbridgegr-web"`, `percentage = 0`, `progress` = `"1"` o `"/body/DocFragment[1]/body"`.
 
 **Estado y valoración (`book-states`).** El plugin envía su cambio y aplica lo que el servidor devuelva, así que la regla de conflicto es del puente: gana el cambio más reciente por fecha natural; en empate del mismo día conserva el valor del servidor, salvo «terminado» o «en pausa» desde el dispositivo, que vencen a «leyendo».
 
@@ -289,19 +289,20 @@ No se empareja por título y autor sin verificar el hash: un emparejamiento equi
 ### 8.1 Bifurcación mínima
 
 - Bifurcar **con el historial** de Git, para conservar los avisos de copyright y poder fusionar cambios del proyecto original.
-- Cambiar solo la identidad del producto. Mantener intacto todo lo que es contrato de red: rutas, cabeceras (`x-bookorbit-*`), nombres de campo, capacidades y el centinela de reinicio. Así el plugin sigue hablando exactamente el mismo protocolo y las correcciones del original entran con poco conflicto.
+- Cambiar solo la identidad del producto y los nombres propios de red del plugin. El resto del contrato (rutas, `x-auth-*`, nombres de campo y capacidades) se mantiene igual que en el original; así las correcciones del proyecto original entran con poco conflicto. Las cabeceras `x-bookorbit-*` pasan a `x-bookbridgegr-*` y el centinela `bookorbit-web` a `bookbridgegr-web`; el puente replica los nombres nuevos y el plugin deja de ser compatible con un servidor BookOrbit original.
 - Automatizar el renombrado con un script idempotente (`tools/rebrand.py`): tras fusionar cambios del original se vuelve a ejecutar y se repiten las pruebas.
 
 ### 8.2 Qué cambia y qué no
 
-| Cambia (identidad y estado local) | No cambia (contrato) |
+| Cambia (identidad, estado local y nombres propios de red) | No cambia (resto del contrato) |
 |---|---|
 | Carpeta `bookbridgegr.koplugin`, campo `name` | Base `/api/v1` y rutas `/koreader/…` |
-| Prefijo de módulos: 87 archivos `bookorbit_*.lua` → ~300 `require` | Cabeceras `x-auth-user`, `x-auth-key`, `x-bookorbit-*` |
+| Prefijo de módulos: 87 archivos `bookorbit_*.lua` → ~300 `require` | Cabeceras `x-auth-user`, `x-auth-key` |
 | Clave de ajustes `G_reader_settings.bookbridgegr`, archivos de estado, bandeja, cachés | Envelope de dispositivo y cuerpos |
 | Ids de menú, dispatcher y atajo de gesto (para convivir con el plugin original) | `serverVersion`, `pluginVersion`, `capabilities`, `libraryVersion`, `manifestVersion` |
-| Textos visibles y de log (~190 cadenas) | Centinela `bookorbit-web` y nombres de capacidades |
+| Textos visibles y de log (~190 cadenas) | Nombres de capacidades |
 | SVG de recursos | Campos del archivo de aprovisionamiento |
+| Cabeceras `x-bookorbit-*` → `x-bookbridgegr-*` y centinela `bookorbit-web` → `bookbridgegr-web` | — |
 
 Total: 1.796 apariciones de «bookorbit» en 93 archivos.
 

@@ -25,7 +25,7 @@ No se importa el resto del repositorio de BookOrbit (servidor, aplicación web, 
 Todo cambio respecto al upstream está en el historial de Git de este repositorio (a partir del commit de importación). En resumen:
 
 - Identidad del producto renombrada a `bookbridgeGR` (carpeta, módulos, ajustes, textos visibles y estado local).
-- El **contrato de red** (rutas `/api/v1/koreader/…`, cabeceras `x-auth-*` y `x-bookorbit-*`, nombres de campos, capacidades, centinela `bookorbit-web`) se mantiene intacto para hablar con el puente `bookbridgeGR`.
+- El contrato con el puente conserva las rutas (`/api/v1/koreader/…`), cabeceras `x-auth-*`, cuerpos, nombres de campo y capacidades del original. **Se renombraron** los nombres propios de red: cabeceras `x-bookorbit-*` → `x-bookbridgegr-*` y centinela `bookorbit-web` → `bookbridgegr-web`. El puente `bookbridgeGR` replica los nombres nuevos; esta bifurcación ya no habla con un servidor BookOrbit original.
 - Página «Acerca de / Avisos legales» con la atribución exigida por la licencia.
 - Verificación de integridad opcional del paquete de autoactualización.
 
