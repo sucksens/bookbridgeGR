@@ -3,7 +3,7 @@
 > Plugin de KOReader para Grimmory 3.7.0 mediante un puente externo · **manera B (API)**
 > Versión 2 · 2026-12-23 · Uso personal
 >
-> **Estado:** entorno Docker levantado y **fases 0–3** completadas el 2026-12-23: **F0** entorno, **F1** bifurcación y renombrado del plugin (`v0.3.1`, 128/128), **F2** puente `bookbridgeGR` (enlace, índice hash, progreso y estado/valoración) y **F3** (`v0.5.0`): estadísticas de lectura como sesiones, conversor xpointer ↔ CFI, intercambio bidireccional de subrayados y marcadores con acuses y capacidades. Resultados en `docs/entorno-local.md` §9, `koreader-plugin/README.md` y `bridge/README.md`. Siguiente: F4 (catálogo).
+> **Estado:** entorno Docker levantado y **fases 0–3** completadas el 2026-12-23: **F0** entorno, **F1** bifurcación y renombrado del plugin (`v0.3.1`, 128/128), **F2** puente `bookbridgeGR` (enlace, índice hash, progreso y estado/valoración) y **F3** (`v0.5.2`): estadísticas de lectura como sesiones, conversor xpointer ↔ CFI, intercambio bidireccional de subrayados y marcadores con acuses y capacidades. Resultados en `docs/entorno-local.md` §9, `koreader-plugin/README.md` y `bridge/README.md`. Siguiente: F4 (catálogo).
 
 ## 0. Decisiones tomadas y resumen
 
@@ -410,6 +410,7 @@ Tomadas al cerrar F3:
 - **Sesiones de lectura:** agrupación por hueco de 300 s, descarte de sesiones de menos de 30 s, deduplicación por clave natural y reintento de sesiones no enviadas.
 - **Subrayados y marcadores:** enlaces persistentes con túmulos; los borrados del dispositivo se infieren con `keysComplete`; el acuse verificado manda (los sidecar cerrados sin verificar se reenvían); los acuses de marcador adoptan la clave local del dispositivo; PDF y libros no compatibles responden `positionIncompatible`.
 - **Capacidades anunciadas:** `bookStateEditTimes`, `sidecarState`, `annotationPendingBooks`, `bookmarkSync`. No se anuncia `annotationExchangeLongText` (Grimmory limita el texto a 5000 caracteres).
+- **Separación de notas y anotaciones:** los subrayados, sus notas y los marcadores van a `/api/v1/annotations` y `/api/v1/bookmarks` (visibles en **Notebook**). La pestaña **Notes** del detalle del libro (`/api/v1/book-notes`) se deja intacta para notas o reseñas personales escritas en Grimmory; el puente no la lee ni la escribe. `book_notes_v2` tampoco se usa.
 
 Pendientes:
 

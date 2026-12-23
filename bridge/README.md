@@ -30,7 +30,7 @@ Bajo `/api/v1/koreader`, con `x-auth-user` / `x-auth-key` (usuario KOReader y MD
 | `GET /syncs/progress/{hash}` | Progreso nativo de Grimmory (`GET /api/koreader/syncs/progress/{hash}`) |
 | `PUT /syncs/progress` | Reenvía a `PUT /api/koreader/syncs/progress`: Grimmory guarda el xpointer, convierte a CFI y actualiza estado |
 | `POST /plugin/match-check` | Índice `current_hash` → libro/archivo/tipo construido por API con peticiones `Range` (opción B3); `positionCompatible` es `false` para libros que no son EPUB; devuelve `libraryVersion` |
-| `GET /plugin/version` | `serverVersion` (`0.5.0`), `pluginVersion` (leído de `main.lua`) y `capabilities` (`bookStateEditTimes`, `sidecarState`, `annotationPendingBooks`, `bookmarkSync`) |
+| `GET /plugin/version` | `serverVersion` (`0.5.2`), `pluginVersion` (leído de `main.lua`) y `capabilities` (`bookStateEditTimes`, `sidecarState`, `annotationPendingBooks`, `bookmarkSync`) |
 | `GET /plugin/package` | Zip de `bookbridgegr.koplugin` (`main.lua` bajo `bookbridgegr.koplugin/`) |
 | `POST /plugin/page-stats` | Eventos por página → sesiones de lectura en Grimmory (`POST /api/v1/reading-sessions`) |
 | `POST /plugin/annotations/exchange` | Subida de subrayados locales, detección de borrados por `keys` y entrega de cambios de Grimmory (`toApply.add/edit/delete`) |
@@ -73,6 +73,7 @@ Cualquier otra ruta responde 404 (el plugin degrada lo que no anuncia). No se an
 - **Bajada**: las anotaciones de Grimmory sin enlace se convierten CFI → xpointer y se envían como `add` (con `datetime` derivado de `createdAt`); las que cambiaron respecto a `acked_sig` se envían como `edit`; las desaparecidas de Grimmory se envían como `delete` (se reenvían hasta acuse). Los campos viajan como `drawer`, `color`, `text`, `note` (si no está vacía), `chapter` (si no está vacía), `posFormat: "xpointer"`, `pos0`, `pos1`.
 - **Acuses**: solo `status: "applied"` con `verified: true` confirma la entrega. Un sidecar cerrado aplica sin verificar (`verified: false`), así que el puente lo sigue reenviando hasta que el libro se abre y se verifica. El acuse con posición corregida actualiza `pos0`/`pos1` y recoloca el enlace a la nueva clave `md5(datetime | pos0)`.
 - **Pendientes** (`annotations/pending`): para cada hash EPUB consulta anotaciones y marcadores de Grimmory; devuelve el hash si hay enlaces sin confirmar, borrados pendientes o cualquier diferencia entre Grimmory y lo último confirmado por el dispositivo.
+- **Pestaña Notes del detalle del libro**: Grimmory 3.7.0 la respalda con `/api/v1/book-notes` (notas libres con título y contenido). El puente **no la toca**: queda reservada para notas o reseñas personales del libro escritas desde Grimmory. Los subrayados y marcadores viven en `/api/v1/annotations` y `/api/v1/bookmarks`, que es lo que muestra **Notebook**.
 
 ### Marcadores (`bookmarks`)
 
