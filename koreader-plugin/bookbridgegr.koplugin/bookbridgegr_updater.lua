@@ -232,6 +232,11 @@ local PLUGIN_VERSION
 local UpdateCheck = {}
 
 function UpdateCheck:hasKnownUpdate()
+    -- A cached latest version from a previous plugin version is stale: it must
+    -- not offer (say) the inherited upstream 2.7.0 after the fork changed version.
+    if self.settings.update_checked_for_version ~= PLUGIN_VERSION then
+        return false
+    end
     return bookbridgeGRUpdater.isNewer(self.settings.update_latest_version, PLUGIN_VERSION) == true
 end
 
@@ -267,7 +272,9 @@ function UpdateCheck:maybeCheckForUpdate(interactive)
     if bookbridgeGRSweep.isRunning() or bookbridgeGRBookSync.isRunning() then return end
 
     local now = os.time()
-    if not interactive and now - (self.settings.update_check_last_at or 0) < UPDATE_CHECK_INTERVAL then
+    if not interactive
+            and self.settings.update_checked_for_version == PLUGIN_VERSION
+            and now - (self.settings.update_check_last_at or 0) < UPDATE_CHECK_INTERVAL then
         return
     end
 
@@ -322,6 +329,7 @@ function UpdateCheck:handleUpdateVersionResponse(body, interactive, prompt_allow
     local server_ver = tostring(body.serverVersion or "unknown"):gsub("^v", "")
     local plugin_latest = body.pluginVersion
     self.settings.update_check_last_at = os.time()
+    self.settings.update_checked_for_version = PLUGIN_VERSION
 
     if type(plugin_latest) ~= "string" or plugin_latest == "unknown" then
         G_reader_settings:flush()
