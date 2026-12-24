@@ -43,6 +43,7 @@ local bookbridgeGRStateManager = require("bookbridgegr_state_manager")
 local CatalogUtil = require("bookbridgegr_catalog_util")
 local Delivery = require("bookbridgegr_delivery")
 local CatalogWidgets = require("bookbridgegr_catalog_widgets")
+local RequestBatch = require("bookbridgegr_request_batch")
 local CatalogDownload = require("bookbridgegr_catalog_download")
 local CatalogBulkDownload = require("bookbridgegr_catalog_bulk_download")
 local CatalogBoard = require("bookbridgegr_catalog_board")
@@ -926,6 +927,13 @@ function bookbridgeGRCatalog:fetch(text, fn, opts)
     return result.body, result.err, result.errbody
 end
 
+-- Runs a multi-request operation in one fetch/subprocess boundary. A caller
+-- or spec that replaced fetch on the instance keeps its per-request boundary,
+-- so failure injection and request counting mocks keep their contract.
+function bookbridgeGRCatalog:batchFetch(text, worker, opts)
+    return RequestBatch.run(self, text, worker, opts)
+end
+
 -- Keeps one loading pill up across several fetches (a search asks three
 -- times), so it does not blink between them. fn runs inside it.
 function bookbridgeGRCatalog:withLoading(text, fn)
@@ -1180,14 +1188,44 @@ function bookbridgeGRCatalog:fetchBookPage(params, title, push, opts, answer)
     self:listEnsureCapabilities()
     query.size = query.size or self:listBookPageSize(query)
     self:listDecorateBookQuery(query)
+    local label = title and T(_("Opening %1…"), title) or _("Opening books…")
 
-    local body, err = self:fetch(title and T(_("Opening %1…"), title) or _("Opening books…"), function()
-        return self.client:catalogBooks(query)
-    end)
-    if body then body, err = self:listFetchCompleteSeries(query, body, title) end
-    if not body then
-        return self:requestFailed(err, opts, answer, function() self:loadBooks(params, title, push, opts) end)
+    local function retry()
+        self:loadBooks(params, title, push, opts)
     end
+    if rawget(self, "fetch") ~= nil then
+        local body, err = self:fetch(label, function()
+            return self.client:catalogBooks(query)
+        end)
+        if body then body, err = self:listFetchCompleteSeries(query, body, title) end
+        if not body then
+            return self:requestFailed(err, opts, answer, retry)
+        end
+        self:withUnsentChanges(body.items)
+        return self:showBookPage(body, query, title or _("Books"), push ~= false)
+    end
+
+    local result, batch_err = RequestBatch.run(self, label, function(request, client)
+        local out = {}
+        local body, err = request(function() return client:catalogBooks(query) end)
+        if not body then
+            out.failed, out.failed_err = true, err
+            return out
+        end
+        if query.seriesId or query.series then
+            local completed = CatalogLists.fetchRemainingSeriesPages(self, client, query, body, request)
+            if completed.failed then
+                out.failed, out.failed_err = true, completed.failed_err
+                return out
+            end
+            body = completed.body
+        end
+        out.body = body
+        return out
+    end)
+    if not result then return self:requestFailed(batch_err, opts, answer, retry) end
+    if result.failed then return self:requestFailed(result.failed_err, opts, answer, retry) end
+    local body = result.body
     self:withUnsentChanges(body.items)
     self:showBookPage(body, query, title or _("Books"), push ~= false)
 end

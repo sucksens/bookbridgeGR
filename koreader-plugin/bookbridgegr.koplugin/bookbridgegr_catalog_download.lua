@@ -18,6 +18,7 @@ local CatalogUtil = require("bookbridgegr_catalog_util")
 local DownloadRoot = require("bookbridgegr_download_root")
 local Transfer = require("bookbridgegr_download_transfer")
 local Delivery = require("bookbridgegr_delivery")
+local RequestBatch = require("bookbridgegr_request_batch")
 local DownloadSheet = setmetatable({}, { __index = function(_t, key) return require("bookbridgegr_download_sheet")[key] end })
 -- Loaded on first use: specs load this module without KOReader's widgets.
 local Toast = setmetatable({}, { __index = function(_t, key) return require("bookbridgegr_toast")[key] end })
@@ -67,6 +68,28 @@ local function splitDownloadPreview(download_dir, relative_path, filetype)
 end
 
 function CatalogDownload.install(Catalog)
+    local function deliveryState(self, variant)
+        local state = {
+            variant = variant,
+            delivery_settings = self.client.delivery_settings,
+            profiles = self.settings.catalog_delivery_profiles,
+            server_profiles = self.settings.catalog_delivery_server_profiles,
+        }
+        if self.client.deliverySettingsCache then
+            state.delivery_cache = self.client:deliverySettingsCache()
+        end
+        return state
+    end
+
+    local function applyDeliveryState(self, state)
+        self.client.delivery_settings = state.delivery_settings
+        if state.delivery_cache and self.client.adoptDeliverySettingsCache then
+            self.client:adoptDeliverySettingsCache(state.delivery_cache)
+        end
+        if state.profiles then self:persistSetting("catalog_delivery_profiles", state.profiles) end
+        if state.server_profiles then self:persistSetting("catalog_delivery_server_profiles", state.server_profiles) end
+    end
+
     -- Returns the variant, or nil, a message for the reader and the failed
     -- request behind it. opts: see fetch.
     function Catalog:fetchDeliveryPreference(variant, update, opts)
@@ -77,28 +100,46 @@ function CatalogDownload.install(Catalog)
             else resolved, resolve_err, resolve_cause = Delivery.resolve(self.settings, self.client, variant) end
             if resolve_err then return nil, resolve_err, resolve_cause end
             -- Only returned values cross the fork; apply settings and caches in the parent.
-            return {
-                variant = resolved,
-                delivery_settings = self.client.delivery_settings,
-                profiles = self.settings.catalog_delivery_profiles,
-                server_profiles = self.settings.catalog_delivery_server_profiles,
-            }
+            return deliveryState(self, resolved)
         end, opts)
         if not body then return nil, err, cause end
-        self.client.delivery_settings = body.delivery_settings
-        if body.profiles then self:persistSetting("catalog_delivery_profiles", body.profiles) end
-        if body.server_profiles then self:persistSetting("catalog_delivery_server_profiles", body.server_profiles) end
+        applyDeliveryState(self, body)
         return body.variant
     end
 
     function Catalog:fetchDeliveryBook(book_id, override, message, opts)
-        local variant, err, cause = self:fetchDeliveryPreference(override, nil, opts)
-        -- With the server out of reach the page falls back on this device, which
-        -- the message would not say.
-        if err then return nil, cause and self.outOfReach(cause) and cause or err end
-        return self:fetch(message or _("Loading book..."), function()
-            return self.client:catalogBook(book_id, variant)
+        -- A replaced fetch (specs, callers observing requests) keeps the old
+        -- two-stage boundary; the real client resolves delivery and fetches
+        -- the book in one batch subprocess.
+        if rawget(self, "fetch") ~= nil then
+            local variant, err, cause = self:fetchDeliveryPreference(override, nil, opts)
+            -- With the server out of reach the page falls back on this device, which
+            -- the message would not say.
+            if err then return nil, cause and self.outOfReach(cause) and cause or err end
+            return self:fetch(message or _("Loading book..."), function()
+                return self.client:catalogBook(book_id, variant)
+            end, opts)
+        end
+
+        local result, batch_err = RequestBatch.run(self, message or _("Loading book..."), function(request, client)
+            local resolved, resolve_err, resolve_cause = Delivery.resolve(self.settings, client, override)
+            if resolve_err then
+                return { delivery_err = resolve_err, cause = resolve_cause }
+            end
+            local state = deliveryState(self, resolved)
+            state.book, state.book_err = client:catalogBook(book_id, resolved)
+            return state
         end, opts)
+        if not result then return nil, batch_err end
+        if result.delivery_err then
+            local cause = result.cause
+            return nil, cause and self.outOfReach(cause) and cause or result.delivery_err
+        end
+        -- fetchDeliveryPreference used to persist delivery state before asking
+        -- for the book, so apply it even when the book request itself failed.
+        applyDeliveryState(self, result)
+        if not result.book then return nil, result.book_err end
+        return result.book
     end
 
     function Catalog:changeDownloadVariant(detail, file, use_default)

@@ -11,6 +11,7 @@ local _ = require("bookbridgegr_gettext")
 
 local Capabilities = require("bookbridgegr_capabilities")
 local DashboardSections = require("bookbridgegr_dashboard_sections")
+local RequestBatch = require("bookbridgegr_request_batch")
 
 -- Books requested per shelf. Mirrors DASHBOARD_SECTION_LIMIT on the server so
 -- a shelf and the dashboard body it may be served from hold the same count.
@@ -106,10 +107,22 @@ function CatalogDashboard:dashboardRootFetch(opts)
     end
     local cached = self:dashboardCache()
 
-    local body, err = self:fetch(_("Updating Home…"), function()
-        return self.client:catalogDashboard()
-    end, opts)
-    if body and body.continueReading then
+    -- Everything one refresh needs (body, shelves, link names) runs inside one
+    -- subprocess. Shelf errors stay per-shelf, and snapshot cancellation stops
+    -- asking for more shelves just like the old per-request loop.
+    local result, batch_err = RequestBatch.run(self, _("Updating Home…"), function(request, client)
+        local out = { sections = {}, names = {} }
+        local function run(fn) return request(fn) end
+
+        local body, err, errbody = run(function() return self.client:catalogDashboard() end)
+        out.body, out.err, out.errbody = body, err, errbody
+        if not (body and body.continueReading) then return out end
+
+        local had = cached or {}
+        local sources, names = {}, {}
+        if self.boardSources then sources, names = self:boardSources() end
+        local section_unsupported = false
+
         local function fetchSection(config)
             if not requestIsCurrent() then return nil, "cancelled" end
             -- Gathering dust: this device's never-opened books, found here and
@@ -119,9 +132,9 @@ function CatalogDashboard:dashboardRootFetch(opts)
                 if #unopened == 0 then return { type = config.type, books = {} } end
                 local ids = {}
                 for _, entry in ipairs(unopened) do table.insert(ids, entry.id) end
-                local response, unopened_err = self:fetch(_("Updating Home…"), function()
+                local response, unopened_err = run(function()
                     return self.client:catalogBooks({ ids = table.concat(ids, ","), sort = "title", page = 1, size = #ids })
-                end, opts)
+                end)
                 if unopened_err or type(response) ~= "table" then return nil, unopened_err or "invalid response" end
                 return { type = config.type, books = response.items or {} }
             end
@@ -129,9 +142,9 @@ function CatalogDashboard:dashboardRootFetch(opts)
                 if type(body.discover) == "table" then
                     return { type = config.type, books = body.discover }
                 end
-                local response, discover_err = self:fetch(_("Updating Home…"), function()
+                local response, discover_err = run(function()
                     return self.client:catalogDiscover()
-                end, opts)
+                end)
                 if discover_err or type(response) ~= "table" then
                     return nil, discover_err or "invalid response"
                 end
@@ -142,14 +155,15 @@ function CatalogDashboard:dashboardRootFetch(opts)
             -- capability so the picker stops offering them against this server.
             if DashboardSections.usesSectionEndpoint(config.type) then
                 local known = Capabilities.cached(self.client)
-                if known and not known[DashboardSections.SECTION_ENDPOINT_CAPABILITY] then
+                if section_unsupported or (known and not known[DashboardSections.SECTION_ENDPOINT_CAPABILITY]) then
                     return { type = config.type, books = {} }
                 end
-                local response, section_err = self:fetch(_("Updating Home…"), function()
+                local response, section_err = run(function()
                     return self.client:catalogDashboardSection(config.type)
-                end, opts)
+                end)
                 if isDashboardUnsupported(section_err) then
-                    Capabilities.markUnsupported(self.client, DashboardSections.SECTION_ENDPOINT_CAPABILITY)
+                    section_unsupported = true
+                    out.section_unsupported = true
                     return { type = config.type, books = {} }
                 end
                 if section_err or type(response) ~= "table" then
@@ -174,9 +188,9 @@ function CatalogDashboard:dashboardRootFetch(opts)
             else
                 return nil
             end
-            local response, section_err = self:fetch(_("Updating Home…"), function()
+            local response, section_err = run(function()
                 return self.client:catalogBooks(params)
-            end, opts)
+            end)
             if section_err or type(response) ~= "table" then return nil, section_err or "invalid response" end
             return { type = config.type, books = response.items or {} }
         end
@@ -184,34 +198,72 @@ function CatalogDashboard:dashboardRootFetch(opts)
         -- The board asks only for the shelves and names its pages show. A
         -- source that failed keeps the books it had rather than failing the
         -- dashboard.
-        local had = cached or {}
-        local sources, names = {}, {}
-        if self.boardSources then sources, names = self:boardSources() end
-        body.boardShelves = {}
         for key, props in pairs(sources) do
-            if not requestIsCurrent() then return nil, "cancelled" end
+            if not requestIsCurrent() then
+                out.cancelled = true
+                return out
+            end
             if key == "in-progress" then
-                body.boardShelves[key] = body.continueReading
+                out.sections[key] = { books = body.continueReading }
             elseif key == "finished" then
-                body.boardShelves[key] = body.finishedThisYear or {}
+                out.sections[key] = { books = body.finishedThisYear or {} }
             else
                 local section, section_err = fetchSection({ type = props.source, params = props.params })
-                if section_err == "cancelled" then return nil, section_err end
-                body.boardShelves[key] = section_err and (had.boardShelves or {})[key] or section and section.books or {}
+                if section_err == "cancelled" then
+                    out.cancelled = true
+                    return out
+                end
+                if section_err then
+                    out.sections[key] = { err = section_err }
+                else
+                    out.sections[key] = { books = section and section.books or {} }
+                end
             end
         end
-        body.boardNames = {}
         local NAME_SECTIONS = { collections = "collections", scopes = "smart-scopes" }
         for key in pairs(names) do
-            if not requestIsCurrent() then return nil, "cancelled" end
-            local response = self:fetch(_("Updating Home…"), function()
+            if not requestIsCurrent() then
+                out.cancelled = true
+                return out
+            end
+            local response, name_err = run(function()
                 return self.client:catalogSection(NAME_SECTIONS[key], { page = 1, size = 4 })
-            end, opts)
+            end)
             local list = {}
             for _, entry in ipairs(type(response) == "table" and response.items or {}) do
                 if type(entry.title) == "string" then table.insert(list, entry.title) end
             end
-            body.boardNames[key] = type(response) == "table" and list or (had.boardNames or {})[key] or list
+            out.names[key] = { ok = type(response) == "table", items = list, err = name_err }
+        end
+        return out
+    end, opts)
+
+    if not result then
+        result = { err = batch_err or "cancelled" }
+    end
+    if result.cancelled then return nil, "cancelled" end
+    local body, err = result.body, result.err
+    if body and body.continueReading then
+        local had = cached or {}
+        if result.section_unsupported then
+            Capabilities.markUnsupported(self.client, DashboardSections.SECTION_ENDPOINT_CAPABILITY)
+        end
+        body.boardShelves = {}
+        for key, section in pairs(result.sections or {}) do
+            if section.err then
+                body.boardShelves[key] = (had.boardShelves or {})[key] or {}
+            else
+                body.boardShelves[key] = section.books or {}
+            end
+        end
+        body.boardNames = {}
+        for key, info in pairs(result.names or {}) do
+            local list = info.items or {}
+            if info.ok then
+                body.boardNames[key] = list
+            else
+                body.boardNames[key] = (had.boardNames or {})[key] or list
+            end
         end
         self:cacheDashboard(body)
         return self:dashboardContext(body)

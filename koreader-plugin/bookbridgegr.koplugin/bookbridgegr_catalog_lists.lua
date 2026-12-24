@@ -25,6 +25,7 @@ local CatalogUtil = require("bookbridgegr_catalog_util")
 local ListData = require("bookbridgegr_list_data")
 local ListPages = require("bookbridgegr_list_pages")
 local ListView = require("bookbridgegr_list_view")
+local RequestBatch = require("bookbridgegr_request_batch")
 
 local Screen = Device.screen
 local cloneParams = CatalogUtil.cloneParams
@@ -158,44 +159,20 @@ end
 -- A series is drawn as one local list, while the API deliberately caps each
 -- response. Keep requesting bounded server pages before the local paginator
 -- takes over.
-function CatalogLists:listFetchCompleteSeries(query, first_body, title)
-    if not (query.seriesId or query.series) then return first_body end
-
-    local items, seen = {}, {}
-    local function append(body)
-        local added = 0
-        for _i, book in ipairs(body.items or {}) do
-            local key = book.id ~= nil and tostring(book.id) or nil
-            if not key or not seen[key] then
-                if key then seen[key] = true end
-                table.insert(items, book)
-                added = added + 1
-            end
+local function appendSeriesPage(items, seen, body)
+    local added = 0
+    for _i, book in ipairs(body.items or {}) do
+        local key = book.id ~= nil and tostring(book.id) or nil
+        if not key or not seen[key] then
+            if key then seen[key] = true end
+            table.insert(items, book)
+            added = added + 1
         end
-        return added
     end
+    return added
+end
 
-    append(first_body)
-    local body = first_body
-    local total = tonumber(body.total)
-    local page = tonumber(body.page) or tonumber(query.page) or 1
-    local has_next = body.hasNext == true or (total and #items < total)
-
-    while has_next do
-        page = page + 1
-        local page_query = cloneParams(query)
-        page_query.page = page
-        page_query.offset = nil
-        local next_body, err = self:fetch(title and T(_("Opening %1…"), title) or _("Opening books…"), function()
-            return self.client:catalogBooks(page_query)
-        end)
-        if not next_body then return nil, err end
-        if append(next_body) == 0 then return nil, "incomplete_series" end
-        body = next_body
-        total = tonumber(body.total) or total
-        has_next = body.hasNext == true or (total and #items < total)
-    end
-
+local function completeSeriesBody(first_body, items, total)
     local complete = {}
     for key, value in pairs(first_body) do complete[key] = value end
     complete.items = items
@@ -206,6 +183,52 @@ function CatalogLists:listFetchCompleteSeries(query, first_body, title)
     complete.nextUrl = nil
     complete.previousUrl = nil
     return complete
+end
+
+-- Worker body shared by direct callers and fetchBookPage's own single batch.
+local function fetchRemainingSeriesPages(self, client, query, first_body, request)
+    local items, seen = {}, {}
+    appendSeriesPage(items, seen, first_body)
+    local body = first_body
+    local total = tonumber(body.total)
+    local page = tonumber(body.page) or tonumber(query.page) or 1
+    local has_next = body.hasNext == true or (total and #items < total)
+    while has_next do
+        page = page + 1
+        local page_query = cloneParams(query)
+        page_query.page = page
+        page_query.offset = nil
+        local next_body, err = request(function() return client:catalogBooks(page_query) end)
+        if not next_body then return { failed = true, failed_err = err } end
+        if appendSeriesPage(items, seen, next_body) == 0 then
+            return { failed = true, failed_err = "incomplete_series" }
+        end
+        body = next_body
+        total = tonumber(body.total) or total
+        has_next = body.hasNext == true or (total and #items < total)
+    end
+    return { body = completeSeriesBody(first_body, items, total) }
+end
+
+-- A direct caller (and fetchBookPage's own worker) shares this pure page union.
+CatalogLists.fetchRemainingSeriesPages = fetchRemainingSeriesPages
+
+function CatalogLists:listFetchCompleteSeries(query, first_body, title)
+    if not (query.seriesId or query.series) then return first_body end
+    local first_items, first_seen = {}, {}
+    appendSeriesPage(first_items, first_seen, first_body)
+    local first_total = tonumber(first_body.total)
+    local first_has_next = first_body.hasNext == true or (first_total and #first_items < first_total)
+    if not first_has_next then
+        return completeSeriesBody(first_body, first_items, first_total)
+    end
+    local label = title and T(_("Opening %1…"), title) or _("Opening books…")
+    local result, batch_err = RequestBatch.run(self, label, function(request, client)
+        return fetchRemainingSeriesPages(self, client, query, first_body, request)
+    end)
+    if not result then return nil, batch_err end
+    if result.failed then return nil, result.failed_err end
+    return result.body
 end
 
 -- The server page size for a book list. A series or an author page draws
@@ -285,15 +308,22 @@ function CatalogLists:loadShelves(opts)
     opts = opts or {}
     local function answer() self:showOfflineShelves(opts) end
     self:askOrAnswer(function()
-        local shelves = {}
-        for _i, section in ipairs(SHELF_GROUPS) do
-            local body, err = self:fetch(_("Opening shelves…"), function() return self.client:catalogSection(section) end)
-            if not body then
-                return self:requestFailed(err, opts, answer, function() self:loadShelves(opts) end)
+        local result, batch_err = RequestBatch.run(self, _("Opening shelves…"), function(request, client)
+            local shelves = {}
+            for _i, section in ipairs(SHELF_GROUPS) do
+                local body, err = request(function() return client:catalogSection(section) end)
+                if not body then return { failed = true, failed_err = err } end
+                shelves[section] = body.items or {}
             end
-            shelves[section] = body.items or {}
+            return { shelves = shelves }
+        end)
+        if not result then
+            return self:requestFailed(batch_err, opts, answer, function() self:loadShelves(opts) end)
         end
-        self:showShelvesPage(shelves, opts)
+        if result.failed then
+            return self:requestFailed(result.failed_err, opts, answer, function() self:loadShelves(opts) end)
+        end
+        self:showShelvesPage(result.shelves or {}, opts)
     end, answer, opts)
 end
 
@@ -325,24 +355,70 @@ function CatalogLists:listSearch(q, opts)
     self:recordRecentSearch(q)
     local function answer() self:showOfflineSearch(q, opts) end
     self:askOrAnswer(function() self:withLoading(T(_("Searching for “%1”…"), q), function()
-        self:listEnsureCapabilities()
-        local size = self:listsSupported() and SEARCH_ENTRIES or nil
-        local bodies = {}
-        for i, ask in ipairs({
-            function() return self.client:catalogSection("authors", { q = q, size = size }) end,
-            function() return self.client:catalogSection("series", { q = q, size = size }) end,
-            function() return self.client:catalogBooks({ q = q, sort = "title", page = 1, size = SEARCH_BOOKS }) end,
-        }) do
-            local body, err = self:fetch(_("Searching..."), ask)
-            if not body then
-                return self:requestFailed(err, opts, answer, function() self:listSearch(q, opts) end)
-            end
-            bodies[i] = body
+        local function fail(err)
+            return self:requestFailed(err, opts, answer, function() self:listSearch(q, opts) end)
         end
-        local books = bodies[3].items or {}
-        self:showSearchPage(q, {
-            authors = bodies[1].items or {}, series = bodies[2].items or {}, books = books, books_total = bodies[3].total or #books,
-        }, opts)
+        local function show(bodies)
+            local books = bodies[3].items or {}
+            self:showSearchPage(q, {
+                authors = bodies[1].items or {}, series = bodies[2].items or {}, books = books,
+                books_total = bodies[3].total or #books,
+            }, opts)
+        end
+        -- A replaced fetch (specs, callers observing requests) keeps its
+        -- per-stage boundary; the real client batches capabilities and all
+        -- three search requests in one subprocess.
+        if rawget(self, "fetch") ~= nil then
+            self:listEnsureCapabilities()
+            local size = self:listsSupported() and SEARCH_ENTRIES or nil
+            local bodies = {}
+            for i, ask in ipairs({
+                function() return self.client:catalogSection("authors", { q = q, size = size }) end,
+                function() return self.client:catalogSection("series", { q = q, size = size }) end,
+                function() return self.client:catalogBooks({ q = q, sort = "title", page = 1, size = SEARCH_BOOKS }) end,
+            }) do
+                local body, err = self:fetch(_("Searching..."), ask)
+                if not body then return fail(err) end
+                bodies[i] = body
+            end
+            return show(bodies)
+        end
+        local result, batch_err = RequestBatch.run(self, _("Searching..."), function(request, client)
+            local out = { bodies = {} }
+            if not Capabilities.cached(client) then
+                local version, verr = request(function() return client:getPluginVersion() end)
+                if version then
+                    Capabilities.remember(client, version)
+                    out.capability = version
+                elseif type(verr) == "number" and verr >= 400 and verr < 500 then
+                    Capabilities.remember(client, {})
+                    out.capability_empty = true
+                end
+            end
+            local size = self:listsSupported() and SEARCH_ENTRIES or nil
+            for i, ask in ipairs({
+                function() return client:catalogSection("authors", { q = q, size = size }) end,
+                function() return client:catalogSection("series", { q = q, size = size }) end,
+                function() return client:catalogBooks({ q = q, sort = "title", page = 1, size = SEARCH_BOOKS }) end,
+            }) do
+                local body, err = request(ask)
+                if not body then
+                    out.failed_stage = i
+                    out.failed_err = err
+                    return out
+                end
+                out.bodies[i] = body
+            end
+            return out
+        end)
+        if not result then return fail(batch_err) end
+        if result.capability then
+            Capabilities.remember(self.client, result.capability)
+        elseif result.capability_empty then
+            Capabilities.remember(self.client, {})
+        end
+        if result.failed_stage then return fail(result.failed_err) end
+        return show(result.bodies or {})
     end) end, answer, opts)
 end
 

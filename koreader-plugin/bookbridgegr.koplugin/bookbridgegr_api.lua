@@ -26,6 +26,7 @@ local MATCH_AUTHORS_MAX_BYTES = 1000
 local MAX_SAFE_INTEGER = 9007199254740991
 
 local MAX_DOWNLOAD_REDIRECTS = 5
+local DELIVERY_CACHE_TTL = 300
 
 -- Plain empty Lua tables would encode as {} and fail the server's array
 -- validation; every empty table in our payloads is semantically an array.
@@ -180,6 +181,7 @@ end
 local bookbridgeGRApi = {}
 bookbridgeGRApi.__index = bookbridgeGRApi
 bookbridgeGRApi.decodeResponse = decodeResponse
+bookbridgeGRApi.DELIVERY_CACHE_TTL = DELIVERY_CACHE_TTL
 
 -- Normalizes a user-entered server address to the API base, e.g.
 -- "https://books.example.com/" -> "https://books.example.com/api/v1".
@@ -370,6 +372,39 @@ function bookbridgeGRApi:runInSubprocess(fn, trap_widget)
         return true, { err = decode_err }
     end
     return true, result
+end
+
+-- Runs several requests inside one owned subprocess. worker(request) receives
+-- a helper that executes fn inline in that child and returns its (body, err,
+-- errbody); nested endpoint calls see subprocess_depth and never fork again.
+-- Returns completed, result, err: completed is false only when the user
+-- dismissed the request; err is a child-side failure before a result table.
+function bookbridgeGRApi:runBatch(worker, trap_widget)
+    local completed, result = self:runInSubprocess(function()
+        local function request(fn)
+            local ok, body, err, errbody = pcall(fn)
+            if not ok then return nil, tostring(body) end
+            return body, err, errbody
+        end
+        return worker(request)
+    end, trap_widget)
+    if not completed then return false end
+    if result.err then return true, nil, result.err end
+    return true, result.body
+end
+
+-- Convenience form for a fixed list of functions run sequentially in one
+-- subprocess. Each function receives the client and its result is returned as
+-- { body, err, errbody } in the same order.
+function bookbridgeGRApi:requestBatch(requests, trap_widget)
+    return self:runBatch(function(request)
+        local results = {}
+        for index, run in ipairs(requests or {}) do
+            local body, err, errbody = request(function() return run(self) end)
+            results[index] = { body = body, err = err, errbody = errbody }
+        end
+        return results
+    end, trap_widget)
 end
 
 function bookbridgeGRApi:request(method, path, body, extra_headers)
@@ -771,15 +806,70 @@ function bookbridgeGRApi:catalogManifest(params)
     return self:request("GET", self:query("/koreader/plugin/catalog/manifest", params))
 end
 
+local function deliveryCacheKey(client)
+    return tostring(client.server_url) .. "|" .. tostring(client.username)
+        .. "|" .. tostring(client.device_id or "")
+end
+
+function bookbridgeGRApi:deliverySettingsCache()
+    local cache = self._delivery_settings_cache
+    if type(cache) ~= "table" or type(cache.body) ~= "table" then return nil end
+    if cache.key ~= deliveryCacheKey(self) or type(cache.stored_at) ~= "number" then return nil end
+    return {
+        key = cache.key,
+        stored_at = cache.stored_at,
+        body = cache.body,
+    }
+end
+
+function bookbridgeGRApi:adoptDeliverySettingsCache(cache)
+    if type(cache) ~= "table" or type(cache.body) ~= "table"
+            or type(cache.key) ~= "string" or type(cache.stored_at) ~= "number" then
+        return
+    end
+    if cache.key ~= deliveryCacheKey(self) then return end
+    self._delivery_settings_cache = {
+        key = cache.key,
+        stored_at = cache.stored_at,
+        body = cache.body,
+    }
+end
+
 function bookbridgeGRApi:getDeliverySettings()
-    return self:request("GET", "/koreader/plugin/delivery-settings/" .. util.urlEncode(tostring(self.device_id)))
+    local ttl = rawget(self, "DELIVERY_CACHE_TTL") or bookbridgeGRApi.DELIVERY_CACHE_TTL or DELIVERY_CACHE_TTL
+    local now = os.time()
+    local cache = self._delivery_settings_cache
+    if type(cache) == "table" and type(cache.body) == "table"
+            and cache.key == deliveryCacheKey(self) and type(cache.stored_at) == "number"
+            and ttl > 0 and now >= cache.stored_at and now - cache.stored_at < ttl then
+        return cache.body
+    end
+    local body, err, errbody = self:request("GET", "/koreader/plugin/delivery-settings/" .. util.urlEncode(tostring(self.device_id)))
+    if body and type(body) == "table" then
+        self._delivery_settings_cache = {
+            key = deliveryCacheKey(self),
+            stored_at = os.time(),
+            body = body,
+        }
+    end
+    return body, err, errbody
 end
 
 function bookbridgeGRApi:setDeliverySettings(variant, migrate_only)
-    return self:request("PUT", "/koreader/plugin/delivery-settings/" .. util.urlEncode(tostring(self.device_id)), {
+    local body, err, errbody = self:request("PUT", "/koreader/plugin/delivery-settings/" .. util.urlEncode(tostring(self.device_id)), {
         readAloudDelivery = variant or rapidjson.null,
         migrateOnly = migrate_only == true,
     })
+    if body and type(body) == "table" then
+        self._delivery_settings_cache = {
+            key = deliveryCacheKey(self),
+            stored_at = os.time(),
+            body = body,
+        }
+    elseif not body then
+        self._delivery_settings_cache = nil
+    end
+    return body, err, errbody
 end
 
 function bookbridgeGRApi:catalogBook(book_id, variant)
