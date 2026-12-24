@@ -151,6 +151,21 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(result2["matches"][0]["bookId"], 4)
         self.assertNotEqual(result2["libraryVersion"], result["libraryVersion"])
 
+    def test_hash_index_skips_folder_based_and_survives_read_errors(self):
+        self.state.add_book(4, "Carpeta", b"no-es-un-archivo")
+        self.state.find_book(4)["primaryFile"]["folderBased"] = True
+        self.state.add_book(5, "Roto", b"libro-roto-" * 4000)
+        # La primera lectura por rangos del libro 5 falla siempre tras los reintentos.
+        self.state.add_failure("GET", "/api/v1/books/5/content", status=500, times=100)
+        self.service.client._sleep = lambda _delay: None
+        h1, h3 = self.state.hash_of(1), self.state.hash_of(3)
+        self.state.requests.clear()
+        result = self.service.match_check({"hashes": [h1, h3]})
+        self.assertEqual({m["bookId"] for m in result["matches"]}, {1, 3})
+        self.assertEqual(self.store.index_count(), 3)
+        self.assertFalse(any(r[1] == "/api/v1/books/4/content" for r in self.state.requests))
+        self.assertTrue(any(r[1] == "/api/v1/books/5/content" for r in self.state.requests))
+
     # ------------------------------------------------------------- progreso
     def test_progress_roundtrip_and_bulk(self):
         h1, h2 = self.state.hash_of(1), self.state.hash_of(2)

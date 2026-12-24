@@ -245,13 +245,26 @@ class BridgeService:
             try:
                 books = self.client.list_all_books()
                 entries = []
+                failures = []
                 for book in books:
                     book_id = book.get("id")
                     primary = book.get("primaryFile") or {}
                     file_id = primary.get("id")
                     if book_id is None or file_id is None:
                         continue
-                    digest = self.client.partial_md5_content(book_id)
+                    if primary.get("folderBased"):
+                        # Audiolibros por carpeta: /content intenta leer un directorio
+                        # y Grimmory responde 500; no aplican al índice de KOReader.
+                        LOG.info("Índice hash: se omite el libro %s por ser una carpeta", book_id)
+                        continue
+                    try:
+                        digest = self.client.partial_md5_content(book_id)
+                    except NotLinkedError:
+                        raise
+                    except GrimmoryError as err:
+                        failures.append((int(book_id), err))
+                        LOG.warning("Índice hash: no se pudo leer el libro %s (%s)", book_id, err.message)
+                        continue
                     entries.append((
                         digest, int(book_id), int(file_id),
                         primary.get("fileName") or "", primary.get("filePath") or "",
@@ -261,6 +274,11 @@ class BridgeService:
                 raise BridgeError(503, "No hay cuenta de Grimmory enlazada")
             except GrimmoryError as err:
                 raise BridgeError(502, err.message, err.data)
+            if books and not entries and failures:
+                first = failures[0][1]
+                raise BridgeError(502, first.message, first.data)
+            if failures:
+                LOG.warning("Índice hash: %s libro(s) omitido(s) tras error de lectura", len(failures))
             payload = "\n".join(sorted(f"{h}|{bid}|{fid}" for h, bid, fid, _n, _p, _t in entries))
             version = "lv-" + hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
             self.store.replace_hash_index(entries, version, int(time.time()))

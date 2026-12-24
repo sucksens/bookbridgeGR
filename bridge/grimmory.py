@@ -77,7 +77,12 @@ class GrimmoryClient:
                         return resp.status, payload, dict(resp.headers)
                     return resp.status, self._decode(payload), dict(resp.headers)
             except urllib.error.HTTPError as err:
-                payload = err.read()
+                try:
+                    payload = err.read()
+                except (http.client.IncompleteRead, OSError) as read_err:
+                    # Grimmory puede declarar un Content-Length mayor que el cuerpo
+                    # de error (p. ej. 500 al leer una carpeta como archivo).
+                    payload = getattr(read_err, "partial", b"") or b""
                 if raw:
                     return err.code, payload, dict(err.headers)
                 return err.code, self._decode(payload), dict(err.headers)

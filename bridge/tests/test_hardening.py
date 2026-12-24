@@ -9,8 +9,10 @@ import tempfile
 import threading
 import time
 import unittest
+import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from unittest import mock
 
 from bridge.backup import (
     backup_database, list_backups, restore_database, verify_database,
@@ -79,6 +81,23 @@ class RetryTests(CatalogTestBase):
             self.service.client.request("GET", "/api/v1/books/1")
         self.assertEqual(ctx.exception.status, 503)
         self.assertNotIn("vuelve a enlazar", ctx.exception.message.lower())
+
+    def test_incomplete_error_body_is_read_partially(self):
+        class BadFp:
+            def read(self, _amt=None):
+                raise http.client.IncompleteRead(b'{"message":"error', 924)
+            def close(self):
+                pass
+
+        err = urllib.error.HTTPError(
+            "http://x/api/v1/books/1/content", 500, "Server Error",
+            {"Content-Length": "1024"}, BadFp(),
+        )
+        with mock.patch("bridge.grimmory.urllib.request.urlopen", side_effect=err):
+            status, payload, _ = self.service.client._http(
+                "GET", "http://x/api/v1/books/1/content", raw=True)
+        self.assertEqual(status, 500)
+        self.assertEqual(payload, b'{"message":"error')
 
 
 class SessionQueueTests(CatalogTestBase):
