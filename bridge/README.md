@@ -30,7 +30,7 @@ Bajo `/api/v1/koreader`, con `x-auth-user` / `x-auth-key` (usuario KOReader y MD
 | `GET /syncs/progress/{hash}` | Progreso nativo de Grimmory (`GET /api/koreader/syncs/progress/{hash}`) |
 | `PUT /syncs/progress` | Reenvía a `PUT /api/koreader/syncs/progress`: Grimmory guarda el xpointer, convierte a CFI y actualiza estado |
 | `POST /plugin/match-check` | Índice `current_hash` → libro/archivo/tipo construido por API con peticiones `Range` (opción B3); `positionCompatible` es `false` para libros que no son EPUB; devuelve `libraryVersion` |
-| `GET /plugin/version` | `serverVersion` (`0.9.0`), `pluginVersion` (leído de `main.lua`) y `capabilities` (`bookStateEditTimes`, `sidecarState`, `annotationPendingBooks`, `bookmarkSync`, `catalogListsV2`, `catalogPublishedSort`, `catalogBooksQuery`, `catalogDeviceBooks`, `catalogBulkManifest`, `catalogDashboardSections`) |
+| `GET /plugin/version` | `serverVersion` (`0.9.0`), `pluginVersion` (`0.9.1`, leído de `main.lua`) y `capabilities` (`bookStateEditTimes`, `sidecarState`, `annotationPendingBooks`, `bookmarkSync`, `catalogListsV2`, `catalogPublishedSort`, `catalogBooksQuery`, `catalogDeviceBooks`, `catalogBulkManifest`, `catalogDashboardSections`) |
 | `GET /plugin/package` | Zip de `bookbridgegr.koplugin` (`main.lua` bajo `bookbridgegr.koplugin/`) |
 | `POST /plugin/page-stats` | Eventos por página → sesiones de lectura en Grimmory (`POST /api/v1/reading-sessions`) |
 | `POST /plugin/annotations/exchange` | Subida de subrayados locales, detección de borrados por `keys` y entrega de cambios de Grimmory (`toApply.add/edit/delete`) |

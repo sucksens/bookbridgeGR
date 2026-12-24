@@ -8,7 +8,7 @@ Uso personal. Proyecto en construcción: ver `PLAN.md`.
 
 | Pieza | Dónde | Estado |
 |---|---|---|
-| Plugin de KOReader | `koreader-plugin/bookbridgegr.koplugin/` | F1 hecha: bifurcación, renombrado, atribución (128/128 pruebas) |
+| Plugin de KOReader | `koreader-plugin/bookbridgegr.koplugin/` | v0.9.1: bifurcación, renombrado, atribución y lotes A+B de rendimiento (132/132 pruebas) |
 | Puente | `bridge/` | F2–F6 hechas (v0.9.0): enlace de cuenta, índice hash, progreso, estado/valoración, sesiones de lectura, subrayados, marcadores, catálogo completo, tablero completo, manifiesto masivo y endurecimiento (reintentos, cola durable, caché, backups, healthcheck) |
 | Entorno local (Docker Compose) | `docker-compose.yml`, `tools/koreader/` | F0 validada; puente incluido en el perfil `bridge` |
 
@@ -43,6 +43,7 @@ python -m unittest discover -s bridge/tests -v
 ## Documentación
 
 - `PLAN.md` — plan de implementación, fases y decisiones.
+- `CHANGELOG.md` — historial de versiones publicadas.
 - `docs/entorno-local.md` — entorno Docker, KOReader local y resultados de las fases.
 - `bridge/README.md` — contrato del puente, enlace de cuenta, conversor, reglas y catálogo.
 - `docs/referencia-plugin-bookorbit.md` — contrato HTTP y arquitectura del plugin original.
