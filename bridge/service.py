@@ -243,9 +243,14 @@ class BridgeService:
         with self._index_lock:
             previous = self.store.get_meta("library_version")
             try:
-                books = self.client.list_all_books()
+                books = sorted(
+                    self.client.list_all_books(),
+                    key=lambda item: int(item.get("id") or 0),
+                )
                 entries = []
                 failures = []
+                seen_hashes = set()
+                skipped_audio = 0
                 for book in books:
                     book_id = book.get("id")
                     primary = book.get("primaryFile") or {}
@@ -258,8 +263,7 @@ class BridgeService:
                         # directorio (500), y los de archivo grande pueden no
                         # respetar Range (descarga completa). KOReader no los
                         # abre como documentos, así que no entran al índice.
-                        LOG.info("Índice hash: se omite el libro %s (%s) por ser audiolibro o carpeta",
-                                 book_id, book_type)
+                        skipped_audio += 1
                         continue
                     try:
                         digest = self.client.partial_md5_content(book_id)
@@ -269,10 +273,14 @@ class BridgeService:
                         failures.append((int(book_id), err))
                         LOG.warning("Índice hash: no se pudo leer el libro %s (%s)", book_id, err.message)
                         continue
+                    if digest in seen_hashes:
+                        LOG.warning("Índice hash: el libro %s comparte hash con otro; se omite", book_id)
+                        continue
+                    seen_hashes.add(digest)
                     entries.append((
                         digest, int(book_id), int(file_id),
                         primary.get("fileName") or "", primary.get("filePath") or "",
-                        str(primary.get("bookType") or "EPUB").upper(),
+                        book_type,
                     ))
             except NotLinkedError:
                 raise BridgeError(503, "No hay cuenta de Grimmory enlazada")
@@ -283,6 +291,8 @@ class BridgeService:
                 raise BridgeError(502, first.message, first.data)
             if failures:
                 LOG.warning("Índice hash: %s libro(s) omitido(s) tras error de lectura", len(failures))
+            if skipped_audio:
+                LOG.info("Índice hash: %s audiolibro(s)/carpeta(s) omitido(s)", skipped_audio)
             payload = "\n".join(sorted(f"{h}|{bid}|{fid}" for h, bid, fid, _n, _p, _t in entries))
             version = "lv-" + hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
             self.store.replace_hash_index(entries, version, int(time.time()))

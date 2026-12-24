@@ -168,6 +168,13 @@ class BridgeTests(unittest.TestCase):
             self.assertFalse(any(r[1] == f"/api/v1/books/{skipped}/content" for r in self.state.requests))
         self.assertTrue(any(r[1] == "/api/v1/books/5/content" for r in self.state.requests))
 
+    def test_hash_index_deduplicates_identical_files(self):
+        self.state.add_book(7, "Copia", self.state.find_book(1)["_content"])
+        result = self.service.match_check({"hashes": [self.state.hash_of(1)]})
+        self.assertEqual(result["matches"][0]["bookId"], 1)
+        self.assertEqual(self.store.index_count(), 3)
+        self.assertTrue(self.store.get_meta("library_version"))
+
     # ------------------------------------------------------------- progreso
     def test_progress_roundtrip_and_bulk(self):
         h1, h2 = self.state.hash_of(1), self.state.hash_of(2)
