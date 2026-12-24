@@ -46,6 +46,47 @@ NATURAL_ORDER = {
 }
 WANT_SHELF_DEFAULT = "Quiero leer"
 
+AUDIOBOOK_TYPES = frozenset({"AUDIOBOOK", "AUDIOBOOKS", "AUDIO"})
+AUDIOBOOK_EXTENSIONS = frozenset({
+    "mp3", "m4a", "m4b", "aac", "flac", "ogg", "oga", "opus", "wav", "wma", "aiff", "alac",
+})
+
+
+def _int_id(value):
+    if isinstance(value, bool):
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _file_is_audiobook(file_obj) -> bool:
+    if not isinstance(file_obj, dict):
+        return False
+    kind = str(file_obj.get("bookType") or file_obj.get("fileType") or "").strip().upper()
+    if kind in AUDIOBOOK_TYPES:
+        return True
+    ext = str(file_obj.get("extension") or "").strip().lower().lstrip(".")
+    if not ext:
+        name = str(file_obj.get("fileName") or file_obj.get("filePath") or "")
+        if "." in name:
+            ext = name.rsplit(".", 1)[1].strip().lower()
+    return ext in AUDIOBOOK_EXTENSIONS
+
+
+def is_audiobook_book(book) -> bool:
+    """True si el libro tiene algún archivo de audio (principal o alternativo)."""
+    if not isinstance(book, dict):
+        return False
+    if _file_is_audiobook(book.get("primaryFile")):
+        return True
+    for key in ("alternativeFormats", "supplementaryFiles"):
+        items = book.get(key)
+        if isinstance(items, list) and any(_file_is_audiobook(item) for item in items):
+            return True
+    return False
+
 
 def _first(value):
     if isinstance(value, list):
@@ -181,6 +222,7 @@ class Catalog:
         with self._lock:
             self._reading_cache.clear()
             self._cache.pop("books", None)
+            self._cache.pop("all_books", None)
 
     def invalidate_all(self) -> None:
         with self._lock:
@@ -212,17 +254,82 @@ class Catalog:
                 self._cache[key] = (time.monotonic(), value)
             return value
 
-    def _books(self):
+    def all_books(self):
         def load():
             books = self._call(self.client.list_all_books)
             return tuple(b for b in books
                          if isinstance(b, dict) and isinstance(b.get("id"), int))
+        return self._cached("all_books", load)
+
+    def _skip_audiobook_libraries(self) -> bool:
+        return bool(getattr(self.config, "skip_audiobook_libraries", True))
+
+    def excluded_library_ids(self, books=None):
+        """Bibliotecas que contienen al menos un libro de audio (se ocultan enteras)."""
+        if not self._skip_audiobook_libraries():
+            return frozenset()
+        books = self.all_books() if books is None else books
+        excluded = set()
+        for book in books:
+            if not is_audiobook_book(book):
+                continue
+            library_id = _int_id(book.get("libraryId"))
+            if library_id is not None:
+                excluded.add(library_id)
+        return frozenset(excluded)
+
+    @staticmethod
+    def _book_is_visible(book, excluded) -> bool:
+        library_id = _int_id(book.get("libraryId")) if isinstance(book, dict) else None
+        return library_id is None or library_id not in excluded
+
+    def _books(self):
+        def load():
+            all_books = self.all_books()
+            excluded = self.excluded_library_ids(all_books)
+            if not excluded:
+                return all_books
+            return tuple(b for b in all_books if self._book_is_visible(b, excluded))
         return self._cached("books", load)
+
+    def index_books(self, fresh: bool = False):
+        if fresh:
+            raw = self._call(self.client.list_all_books)
+            books = tuple(b for b in raw
+                          if isinstance(b, dict) and isinstance(b.get("id"), int))
+        else:
+            books = self.all_books()
+        excluded = self.excluded_library_ids(books)
+        if not excluded:
+            return books
+        return tuple(b for b in books if self._book_is_visible(b, excluded))
+
+    def visible_book(self, book_id):
+        target = _int_id(book_id)
+        if target is None:
+            return None
+        for book in self._books():
+            if int(book["id"]) == target:
+                return book
+        return None
+
+    def _require_visible_book(self, book_id):
+        book = self.visible_book(book_id)
+        if not book:
+            raise BridgeError(404, "Libro no encontrado")
+        return book
 
     def _authors(self):
         def load():
             authors = self._call(self.client.list_authors)
-            return tuple(a for a in authors if isinstance(a, dict) and a.get("name"))
+            used = set()
+            for book in self._books():
+                meta = book.get("metadata") or {}
+                for name in meta.get("authors") or []:
+                    used.add(_fold(name))
+            return tuple(a for a in authors
+                         if isinstance(a, dict) and a.get("name")
+                         and _fold(a.get("name")) in used)
         return self._cached("authors", load)
 
     def _shelves(self):
@@ -235,8 +342,10 @@ class Catalog:
     def _libraries(self):
         def load():
             libraries = self._call(self.client.list_libraries)
+            excluded = self.excluded_library_ids()
             return tuple(l for l in libraries
-                         if isinstance(l, dict) and l.get("id") is not None)
+                         if isinstance(l, dict) and l.get("id") is not None
+                         and _int_id(l.get("id")) not in excluded)
         return self._cached("libraries", load)
 
     def _magic_shelves(self):
@@ -454,8 +563,17 @@ class Catalog:
             entries = self._call(self.client.notebook_highlights)
         except BridgeError:
             return None
-        highlights = [e for e in entries
-                      if isinstance(e, dict) and str(e.get("text") or "").strip()]
+        visible_ids = {int(b["id"]) for b in self._books()}
+        highlights = []
+        for entry in entries:
+            if not isinstance(entry, dict) or not str(entry.get("text") or "").strip():
+                continue
+            raw_book_id = entry.get("bookId")
+            if raw_book_id is not None:
+                book_id = _int_id(raw_book_id)
+                if book_id is not None and book_id not in visible_ids:
+                    continue
+            highlights.append(entry)
         if not highlights:
             return None
 
@@ -591,6 +709,7 @@ class Catalog:
         days = [start_day + timedelta(days=i) for i in range(self.READING_WINDOW_DAYS)]
         seconds_by_day = {day: 0.0 for day in days}
         sessions_by_day = {day: [] for day in days}
+        visible_ids = {int(b["id"]) for b in self._books()}
         weeks = []
         try:
             dates = self._call(self.client.reading_dates)
@@ -635,6 +754,8 @@ class Catalog:
                     book_id = int(raw_id)
                 except (TypeError, ValueError):
                     book_id = None
+                if book_id is not None and book_id not in visible_ids:
+                    continue
                 for day, seconds in split_interval_minutes(start, end, tz):
                     if day in seconds_by_day:
                         seconds_by_day[day] += seconds
@@ -1498,6 +1619,7 @@ class Catalog:
     # -------------------------------------------------------------- ficha
     def book_detail(self, book_id: int, query: dict) -> dict:
         book_id = int(book_id)
+        self._require_visible_book(book_id)
         detail = self._call(self.client.get_book_detail, book_id)
         books = self._books()
         authors = self._authors()
@@ -1671,11 +1793,15 @@ class Catalog:
         }
 
     def thumbnail(self, book_id: int):
+        self._require_visible_book(book_id)
         return self._image_response(
             f"/api/v1/media/book/{int(book_id)}/thumbnail", "Miniatura no encontrada"
         )
 
     def author_photo(self, author_id: int):
+        aid = _int_id(author_id)
+        if aid is None or not any(_int_id(a.get("id")) == aid for a in self._authors()):
+            raise BridgeError(404, "Foto no encontrada")
         return self._image_response(
             f"/api/v1/media/author/{int(author_id)}/photo", "Foto no encontrada"
         )
@@ -1695,6 +1821,7 @@ class Catalog:
         status = str((payload or {}).get("status") or "").strip().lower()
         if status not in SETTABLE_STATUSES and status not in ("rereading", "skimmed", "finished"):
             raise BridgeError(400, "Estado de lectura inválido")
+        self._require_visible_book(book_id)
         try:
             shelves = self._shelves()
             want_shelf = self._want_shelf(shelves)
@@ -1722,13 +1849,15 @@ class Catalog:
         if "rating" not in payload:
             raise BridgeError(400, "Falta la valoración")
         value = payload.get("rating")
+        if value is not None:
+            if isinstance(value, bool) or not isinstance(value, (int, float)) \
+                    or int(value) != float(value) or not 1 <= int(value) <= 5:
+                raise BridgeError(400, "La valoración debe ser un entero de 1 a 5")
+        self._require_visible_book(book_id)
         try:
             if value is None:
                 self._call(self.client.reset_personal_rating, book_id)
                 return {"rating": None}
-            if isinstance(value, bool) or not isinstance(value, (int, float)) \
-                    or int(value) != float(value) or not 1 <= int(value) <= 5:
-                raise BridgeError(400, "La valoración debe ser un entero de 1 a 5")
             self._call(self.client.set_personal_rating, book_id, int(value))
             return {"rating": int(value)}
         finally:

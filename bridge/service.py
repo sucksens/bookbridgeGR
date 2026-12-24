@@ -245,7 +245,7 @@ class BridgeService:
             previous = self.store.get_meta("library_version")
             try:
                 books = sorted(
-                    self.client.list_all_books(),
+                    self.catalog.index_books(fresh=True),
                     key=lambda item: int(item.get("id") or 0),
                 )
                 entries = []

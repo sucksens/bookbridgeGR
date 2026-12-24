@@ -99,6 +99,75 @@ class CatalogTestBase(unittest.TestCase):
 
 
 class CatalogTests(CatalogTestBase):
+    def test_audiobook_libraries_are_excluded(self):
+        self.state.libraries.append({"id": 2, "name": "Audiolibros", "paths": [{"id": 2, "path": "/audiobooks"}]})
+        self.state.add_book(7, "Audio libro", b"audio-file-" * 2000, book_type="AUDIOBOOK",
+                            library_id=2, library_name="Audiolibros", authors=["Autor Audio"])
+        self.state.add_book(8, "Ebook dentro de audiolibros", b"ebook-audio-" * 2000,
+                            library_id=2, library_name="Audiolibros", authors=["Autor Audio"])
+        self.state.add_shelf("AudioFav", [7])
+        self.state.reading_sessions.append({
+            "bookId": 8, "bookType": "EPUB",
+            "startTime": "2026-12-23T18:00:00Z", "endTime": "2026-12-23T18:20:00Z",
+            "durationSeconds": 1200,
+        })
+        self.state.notebook_entries = [
+            {"id": 1, "type": "HIGHLIGHT", "bookId": 8, "bookTitle": "Ebook dentro de audiolibros",
+             "text": "solo audio", "createdAt": "2026-12-23T18:00:00"},
+        ]
+        self.service.catalog.invalidate_all()
+
+        books = self.service.catalog_books({"size": "50"})
+        self.assertEqual(sorted(self.ids(books)), [1, 2, 3, 4, 5, 6])
+        self.assertEqual(books["total"], 6)
+        discover_ids = {b["id"] for b in self.service.catalog_dashboard_discover()["discover"]}
+        self.assertTrue(discover_ids.isdisjoint({7, 8}))
+
+        self.assertEqual([l["id"] for l in self.service.catalog_section("libraries")["items"]], [1])
+        author_names = [a["title"] for a in self.service.catalog_section("authors", {"size": "50"})["items"]]
+        self.assertNotIn("Autor Audio", author_names)
+        collections = self.service.catalog_section("collections")
+        audio_fav = next(c for c in collections["items"] if c["title"] == "AudioFav")
+        self.assertEqual(audio_fav["count"], 0)
+
+        dashboard = self.service.catalog_dashboard()
+        self.assertEqual(dashboard["totalBooks"], 6)
+        self.assertEqual(dashboard["libraries"], [{"id": 1, "title": "Pruebas"}])
+        self.assertEqual(dashboard["browseCounts"]["libraries"], 1)
+        self.assertTrue({b["id"] for b in dashboard["discover"]}.isdisjoint({7, 8}))
+        self.assertNotIn("highlightOfTheDay", dashboard)
+        self.assertEqual(sum(dashboard["readingYear"]["minutes"]), 0)
+
+        manifest = self.service.catalog_manifest({"size": "100"})
+        self.assertEqual({item["id"] for item in manifest["items"]}, {1, 2, 3, 4, 5, 6})
+        device = self.service.catalog_device_books({"ids": [1, 7, 8]})
+        self.assertEqual([e["id"] for e in device["items"]], [1])
+        self.assertEqual(device["shelves"]["libraries"], [{"id": 1, "name": "Pruebas"}])
+
+        for call in (
+            lambda: self.service.catalog_book(7, {}),
+            lambda: self.service.catalog_book(8, {}),
+            lambda: self.service.catalog_book_thumbnail(7),
+            lambda: self.service.catalog_author_photo(self.state.author_ids["Autor Audio"]),
+            lambda: self.service.catalog_set_read_status(7, {"status": "reading"}),
+            lambda: self.service.catalog_set_rating(7, {"rating": 5}),
+            lambda: self.service.catalog_file_download(70),
+        ):
+            with self.assertRaises(BridgeError) as ctx:
+                call()
+            self.assertEqual(ctx.exception.status, 404)
+
+        h7, h8 = self.state.hash_of(7), self.state.hash_of(8)
+        match = self.service.match_check({"hashes": [h7, h8]})
+        self.assertEqual(match["matches"], [])
+        self.assertEqual(self.store.index_count(), 6)
+
+        self.config.skip_audiobook_libraries = False
+        self.service.catalog.invalidate_all()
+        all_ids = {b["id"] for b in self.service.catalog_books({"size": "50"})["items"]}
+        self.assertTrue({7, 8}.issubset(all_ids))
+        self.assertEqual(len(self.service.catalog_section("libraries")["items"]), 2)
+
     def test_capabilities_and_root(self):
         info = self.service.version_info()
         self.assertEqual(info["pluginVersion"], "0.9.2")

@@ -13,6 +13,7 @@ Todos los cambios relevantes del proyecto. Las versiones siguen el esquema `v0.x
 ### Puente
 
 - El servidor HTTP amplía su timeout de conexión inactiva a 120 s (mayor que el keep-alive de Cloudflare Tunnel) para evitar cierres prematuros de conexiones reutilizadas.
+- Las bibliotecas que contienen algún audiolibro se excluyen por completo del cliente KOReader (catálogo, tablero, manifiesto, descargas, medios, acciones, índice hash y sesiones por libro); configurable con `BRIDGE_SKIP_AUDIOBOOK_LIBRARIES` (`1` por defecto).
 
 ## [v0.9.1] — 2026-12-23
 

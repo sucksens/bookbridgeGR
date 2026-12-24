@@ -52,6 +52,7 @@ class Config:
     backup_dir: str = ""
     books_dir: str = "/books"
     max_body_bytes: int = 2 * 1024 * 1024
+    skip_audiobook_libraries: bool = True
 
     def backup_directory(self) -> str:
         if self.backup_dir:
@@ -105,4 +106,7 @@ class Config:
             backup_dir=os.environ.get("BRIDGE_BACKUP_DIR", "").strip(),
             books_dir=os.environ.get("BRIDGE_BOOKS_DIR", "/books").strip() or "/books",
             max_body_bytes=max(1024 * 1024, env_int("BRIDGE_MAX_BODY_BYTES", 2 * 1024 * 1024)),
+            skip_audiobook_libraries=str(
+                os.environ.get("BRIDGE_SKIP_AUDIOBOOK_LIBRARIES", "1")
+            ).strip().lower() not in ("0", "false", "no", "off"),
         )
