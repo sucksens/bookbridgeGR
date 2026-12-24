@@ -31,6 +31,18 @@ local function deepCopy(value)
     return copy
 end
 
+local function deepEqual(a, b)
+    if a == b then return true end
+    if type(a) ~= "table" or type(b) ~= "table" then return false end
+    for key, value in pairs(a) do
+        if not deepEqual(value, b[key]) then return false end
+    end
+    for key in pairs(b) do
+        if a[key] == nil then return false end
+    end
+    return true
+end
+
 function bookbridgeGRState.open(account_identity)
     local self = setmetatable({}, bookbridgeGRState)
     if account_identity then
@@ -74,7 +86,24 @@ function bookbridgeGRState:reload()
     self.files = settings:readSetting("files", {})
     self.statsRows = settings:readSetting("statsRows", {})
     self.global = settings:readSetting("global", {})
+    self.persisted_tables = deepCopy({
+        books = self.books,
+        unmatched = self.unmatched,
+        files = self.files,
+        statsRows = self.statsRows,
+        global = self.global,
+    })
     return self
+end
+
+local function currentTables(self)
+    return {
+        books = self.books,
+        unmatched = self.unmatched,
+        files = self.files,
+        statsRows = self.statsRows,
+        global = self.global,
+    }
 end
 
 function bookbridgeGRState:getBook(md5)
@@ -274,9 +303,18 @@ function bookbridgeGRState:repairFileIdentity(file, old_md5, new_md5)
     return new_book
 end
 
-function bookbridgeGRState:flush()
+function bookbridgeGRState:flush(changed_hint)
     if self.flush_handler then
         return self.flush_handler(self)
+    end
+    local current = currentTables(self)
+    -- A sync with nothing new must not rewrite and fsync the whole state file.
+    -- Comparing against the last persisted snapshot also catches mutations made
+    -- directly on book tables by sync workflows.
+    if self.persisted_tables and not changed_hint then
+        if deepEqual(current, self.persisted_tables) then
+            return self
+        end
     end
     if self.settings.atomicFlush then
         local ok, err = self.settings:atomicFlush()
@@ -327,6 +365,7 @@ function bookbridgeGRState:flush()
         end
         pcall(ffiutil.fsyncDirectory, file)
     end
+    self.persisted_tables = deepCopy(currentTables(self))
     -- bookbridgegr_state_manager installs this to publish a new generation, so
     -- derived caches invalidate no matter which plugin path wrote.
     if self.on_flush then self.on_flush(self) end

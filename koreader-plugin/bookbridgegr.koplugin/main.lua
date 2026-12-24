@@ -55,6 +55,23 @@ local bookbridgeGRWifiSession = require("bookbridgegr_wifi_session")
 -- Versión de la bifurcación bookbridgeGR (no la del plugin original de BookOrbit).
 local PLUGIN_VERSION = "0.9.0"
 
+-- Runtime fields that live in bookbridgegr_runtime's own stores instead of
+-- rewriting KOReader's global settings file on every sync/refresh.
+local RUNTIME_SETTING_KEYS = {
+    "activity_log", "last_sync", "last_error", "last_highlight_sync",
+    "catalog_dashboard_cache", "catalog_dashboard_cache_section",
+}
+
+local function flushSyncSettings(settings)
+    local runtime = type(settings) == "table" and getmetatable(settings)
+        and getmetatable(settings).__bookbridgegr_runtime or nil
+    if runtime then
+        runtime:flushTarget("state")
+    else
+        G_reader_settings:flush()
+    end
+end
+
 local SYNC_STRATEGY = {
     PROMPT = 1,
     SILENT = 2,
@@ -135,6 +152,13 @@ function bookbridgeGR:init()
     self.settings = G_reader_settings:readSetting("bookbridgegr", self.default_settings)
     self.device_id = G_reader_settings:readSetting("device_id")
 
+    -- Keep runtime fields across the old-schema reset below; they are moved to
+    -- the dedicated runtime store after the new settings table exists.
+    local runtime_seed = {}
+    for _, key in ipairs(RUNTIME_SETTING_KEYS) do
+        if self.settings[key] ~= nil then runtime_seed[key] = self.settings[key] end
+    end
+
     -- Detect settings from the old bookbridgegr-koplugin, which used the same
     -- "bookbridgegr" key but a different structure. Reset behavior keys to
     -- defaults while preserving any existing credentials so users aren't
@@ -179,6 +203,17 @@ function bookbridgeGR:init()
         self.settings.catalog_auto_open = "off"
     end
     self.settings.ui_scale = require("bookbridgegr_board_metrics").setUserScale(self.settings.ui_scale)
+
+    -- Move sync/status/dashboard runtime data to its own atomically written
+    -- stores. If that is unavailable the settings table simply keeps working
+    -- in place, so the plugin never depends on the store to start.
+    local runtime_ok, Runtime = pcall(require, "bookbridgegr_runtime")
+    if runtime_ok and Runtime then
+        local attached, runtime, migrated = pcall(Runtime.attach, self.settings, runtime_seed)
+        if attached and runtime and migrated then
+            G_reader_settings:flush()
+        end
+    end
 
     self:applyProvision()
     bookbridgeGRStateManager.setAccount(self.settings)
@@ -303,7 +338,7 @@ function bookbridgeGR:recordSyncSuccess(event, message)
             self.book_sync_marks[digest] = os.time()
         end
     end
-    G_reader_settings:flush()
+    flushSyncSettings(self.settings)
 end
 
 function bookbridgeGR:recordSyncError(event, err, message)
@@ -319,7 +354,7 @@ function bookbridgeGR:recordSyncError(event, err, message)
         }
     end
     bookbridgeGRActivity.recordError(self.settings, event, detail or error_message)
-    G_reader_settings:flush()
+    flushSyncSettings(self.settings)
 end
 
 function bookbridgeGR:recordHighlightSync(summary, err)
@@ -336,7 +371,7 @@ function bookbridgeGR:recordHighlightSync(summary, err)
         end
         self:recordSyncError("highlight_sync", code, message)
     else
-        G_reader_settings:flush()
+        flushSyncSettings(self.settings)
     end
 end
 
@@ -501,7 +536,7 @@ function bookbridgeGR:requestLifecycleOutboxDrain(source, interactive)
                                 end
                                 bookbridgeGRActivity.recordSuccess(
                                     self.settings, "lifecycle_unmatched", snap.title)
-                                G_reader_settings:flush()
+                                flushSyncSettings(self.settings)
                             end
                         else
                             outbox:markFinished(started.id)

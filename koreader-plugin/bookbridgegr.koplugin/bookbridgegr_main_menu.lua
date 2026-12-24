@@ -717,7 +717,11 @@ end
 
 function MainMenu:clearAccountCaches()
     self.settings.catalog_dashboard_cache = nil
+    self.settings.catalog_dashboard_cache_section = nil
     self.settings.catalog_detail_cache = nil
+    local runtime = type(self.settings) == "table" and getmetatable(self.settings)
+        and getmetatable(self.settings).__bookbridgegr_runtime or nil
+    if runtime then runtime:flushKey("catalog_dashboard_cache") end
     require("bookbridgegr_offline_store").removeAll()
 end
 

@@ -270,12 +270,15 @@ function bookbridgeGRCatalog:setApi(api)
     self.settings = self.settings or {}
     local identity = tostring(api.server_url) .. "|" .. tostring(api.username) .. "|" .. tostring(api.userkey ~= nil)
     local changed = self.settings.catalog_account_identity ~= identity
+    local settings_mt = type(self.settings) == "table" and getmetatable(self.settings) or nil
+    local runtime = settings_mt and settings_mt.__bookbridgegr_runtime or nil
     bookbridgeGRStateManager.setAccount(api)
     if changed then
         self.download_generation = (self.download_generation or 0) + 1
         self.settings.catalog_account_identity = identity
         self.settings.catalog_dashboard_cache = nil
         self.settings.catalog_dashboard_cache_section = nil
+        if runtime then runtime:flushKey("catalog_dashboard_cache") end
         self.settings.catalog_recent_searches = nil
         self.list_libraries = nil
         self._list_keep_jump = nil
@@ -591,6 +594,12 @@ end
 
 function bookbridgeGRCatalog:persistSetting(key, value)
     self.settings[key] = value
+    local settings_mt = type(self.settings) == "table" and getmetatable(self.settings) or nil
+    local runtime = settings_mt and settings_mt.__bookbridgegr_runtime or nil
+    if runtime and runtime:isKey(key) then
+        runtime:flushKey(key)
+        return
+    end
     if self.save_settings then
         self.save_settings()
     end

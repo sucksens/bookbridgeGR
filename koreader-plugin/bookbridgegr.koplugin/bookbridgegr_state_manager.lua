@@ -176,6 +176,30 @@ local function refreshSession(session)
     session.manager_generation = generation
 end
 
+local function scopeChanged(base, session, scope)
+    if scope.full then
+        return not (deepEqual(base.books, session.books)
+            and deepEqual(base.unmatched, session.unmatched)
+            and deepEqual(base.files, session.files)
+            and deepEqual(base.statsRows, session.statsRows)
+            and deepEqual(base.global, session.global))
+    end
+    for digest in pairs(scope.digests) do
+        if not deepEqual(base.books[digest], session.books[digest])
+                or not deepEqual(base.unmatched[digest], session.unmatched[digest]) then
+            return true
+        end
+    end
+    for file in pairs(scope.files) do
+        if not deepEqual(base.files[file], session.files[file]) then return true end
+    end
+    for row_id in pairs(scope.statsRows) do
+        if not deepEqual(base.statsRows[row_id], session.statsRows[row_id]) then return true end
+    end
+    if scope.global and not deepEqual(base.global, session.global) then return true end
+    return false
+end
+
 local function commitSession(session)
     if session.manager_account_epoch ~= account_epoch then
         return nil, "stale_account"
@@ -183,6 +207,14 @@ local function commitSession(session)
     local state = ensure()
     local scope = session.manager_scope
     local base = session.manager_base
+
+    -- Every acknowledged phase calls flush; only a session whose snapshot
+    -- differs from what is already on disk needs another write. Refreshing the
+    -- unchanged session still pulls in changes other writers published.
+    if not scopeChanged(base, session, scope) then
+        refreshSession(session)
+        return generation
+    end
 
     if scope.full then
         replaceTable(state.books, mergeValue(base.books, session.books, state.books))
@@ -207,7 +239,7 @@ local function commitSession(session)
         end
     end
 
-    local flushed, flush_err = pcall(state.flush, state)
+    local flushed, flush_err = pcall(state.flush, state, true)
     if not flushed then
         state:reload()
         publish()

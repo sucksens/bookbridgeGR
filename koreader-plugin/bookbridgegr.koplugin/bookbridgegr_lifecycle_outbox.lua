@@ -62,6 +62,47 @@ local function mergeUniqueArrays(first, second)
     return result
 end
 
+local function deepCopy(value)
+    if type(value) ~= "table" then return value end
+    local copy = {}
+    for key, item in pairs(value) do copy[deepCopy(key)] = deepCopy(item) end
+    return copy
+end
+
+local function metadataKey(id, generation)
+    return tostring(id) .. ":" .. tostring(generation)
+end
+
+local function recordFor(listing, id)
+    local record = listing.entries[id]
+    if not record then
+        record = { generations = {}, payloads = {} }
+        listing.entries[id] = record
+    end
+    return record
+end
+
+local function appendUnique(list, value)
+    for _, existing in ipairs(list) do
+        if existing == value then return end
+    end
+    table.insert(list, value)
+end
+
+local function removeValue(list, value)
+    for index = #list, 1, -1 do
+        if list[index] == value then table.remove(list, index) end
+    end
+end
+
+local function classifyFilename(filename)
+    local id, generation = filename:match("^(entry_%x+_%d+_%d+)_g(%d+)%.lua$")
+    if id then return "metadata", id, tonumber(generation) end
+    local payload_id, payload_generation = filename:match(
+        "^(entry_%x+_%d+_%d+)_payload_g(%d+)%.lua$")
+    if payload_id then return "payload", payload_id, tonumber(payload_generation) end
+end
+
 local function validDigest(digest)
     return type(digest) == "string" and digest ~= "" and digest:match("^%x+$") ~= nil
 end
@@ -144,10 +185,11 @@ function Outbox:payloadPath(id, generation)
 end
 
 -- One directory listing feeds every lookup below. The close handler calls into
--- this repeatedly, so the result is cached until something is written.
+-- this repeatedly, so the grouped listing and parsed metadata index stay in
+-- memory until a folder is reopened or explicitly invalidated.
 function Outbox:scan()
     if self.folder.listing then return self.folder.listing end
-    local grouped = { entries = {}, bytes = 0 }
+    local grouped = { entries = {}, bytes = 0, sizes = {} }
     if self.attributes(self.dir, "mode") ~= "directory" then
         self.folder.listing = grouped
         return grouped
@@ -157,28 +199,17 @@ function Outbox:scan()
         self.folder.listing = grouped
         return grouped
     end
-    local function entryFor(id)
-        local record = grouped.entries[id]
-        if not record then
-            record = { generations = {}, payloads = {} }
-            grouped.entries[id] = record
-        end
-        return record
-    end
     for filename in iterator, dir_obj do
-        local id, generation = filename:match("^(entry_%x+_%d+_%d+)_g(%d+)%.lua$")
-        if id then
-            table.insert(entryFor(id).generations, tonumber(generation))
-        else
-            local payload_id, payload_generation = filename:match(
-                "^(entry_%x+_%d+_%d+)_payload_g(%d+)%.lua$")
-            if payload_id then
-                table.insert(entryFor(payload_id).payloads, tonumber(payload_generation))
-            end
-        end
         if filename:match("^entry_.*%.lua$") then
-            grouped.bytes = grouped.bytes
-                + (tonumber(self.attributes(self.dir .. "/" .. filename, "size")) or 0)
+            local size = tonumber(self.attributes(self.dir .. "/" .. filename, "size")) or 0
+            grouped.sizes[filename] = size
+            grouped.bytes = grouped.bytes + size
+            local kind, id, generation = classifyFilename(filename)
+            if kind == "metadata" then
+                appendUnique(recordFor(grouped, id).generations, generation)
+            elseif kind == "payload" then
+                appendUnique(recordFor(grouped, id).payloads, generation)
+            end
         end
     end
     self.folder.listing = grouped
@@ -187,11 +218,81 @@ end
 
 function Outbox:invalidateScan()
     self.folder.listing = nil
+    self.folder.metadata = nil
 end
 
-function Outbox:generationsFor(id)
-    local record = self:scan().entries[id]
-    return record and record.generations or {}
+function Outbox:addIndexedFile(filename, size)
+    local listing = self:scan()
+    local previous = listing.sizes[filename]
+    if previous ~= nil then listing.bytes = listing.bytes - previous end
+    listing.sizes[filename] = size
+    listing.bytes = listing.bytes + size
+    local kind, id, generation = classifyFilename(filename)
+    if kind == "metadata" then
+        appendUnique(recordFor(listing, id).generations, generation)
+        if self.folder.metadata then
+            self.folder.metadata[metadataKey(id, generation)] = nil
+        end
+    elseif kind == "payload" then
+        appendUnique(recordFor(listing, id).payloads, generation)
+    end
+end
+
+function Outbox:removeIndexedFile(filename)
+    local listing = self:scan()
+    local previous = listing.sizes[filename]
+    if previous ~= nil then
+        listing.bytes = math.max(0, listing.bytes - previous)
+        listing.sizes[filename] = nil
+    end
+    local kind, id, generation = classifyFilename(filename)
+    if kind == "metadata" then
+        local record = listing.entries[id]
+        if record then removeValue(record.generations, generation) end
+        if self.folder.metadata then
+            self.folder.metadata[metadataKey(id, generation)] = nil
+        end
+    elseif kind == "payload" then
+        local record = listing.entries[id]
+        if record then removeValue(record.payloads, generation) end
+    end
+    local record = listing.entries[id]
+    if record and #record.generations == 0 and #record.payloads == 0 then
+        listing.entries[id] = nil
+    end
+end
+
+function Outbox:fileSignature(path)
+    local info = self.attributes(path)
+    if type(info) ~= "table" then return nil end
+    return tostring(info.size or "") .. "|" .. tostring(info.modification or info.mtime or "")
+end
+
+function Outbox:removeFile(path)
+    local filename = tostring(path):match("([^/]+)$")
+    local removed = self.remove(path)
+    if removed then
+        if filename then self:removeIndexedFile(filename) end
+        return true
+    end
+    -- The file may already be gone; reconcile the index instead of keeping a
+    -- stale generation around. If it still exists the directory scan rebuilds.
+    if self.attributes(path, "mode") ~= "file" then
+        if filename then self:removeIndexedFile(filename) end
+        return false
+    end
+    self:invalidateScan()
+    return false
+end
+
+function Outbox:cacheMetadata(id, generation, metadata)
+    self.folder.metadata = self.folder.metadata or {}
+    local path = self:path(id, generation)
+    self.folder.metadata[metadataKey(id, generation)] = {
+        signature = self:fileSignature(path),
+        valid = true,
+        value = deepCopy(metadata),
+    }
 end
 
 local function validMetadata(metadata, id, generation)
@@ -201,12 +302,41 @@ local function validMetadata(metadata, id, generation)
         and type(metadata.acknowledged) == "table"
 end
 
+function Outbox:loadedMetadata(id, generation)
+    local path = self:path(id, generation)
+    local signature = self:fileSignature(path)
+    local key = metadataKey(id, generation)
+    local cache = self.folder.metadata and self.folder.metadata[key]
+    if cache and cache.signature == signature then
+        if cache.valid then return deepCopy(cache.value) end
+        return nil
+    end
+    local metadata = self.load_entry(path)
+    if validMetadata(metadata, id, generation) then
+        self.folder.metadata = self.folder.metadata or {}
+        self.folder.metadata[key] = {
+            signature = signature,
+            valid = true,
+            value = deepCopy(metadata),
+        }
+        return deepCopy(metadata)
+    end
+    self.folder.metadata = self.folder.metadata or {}
+    self.folder.metadata[key] = { signature = signature, valid = false }
+    return nil
+end
+
+function Outbox:generationsFor(id)
+    local record = self:scan().entries[id]
+    return record and record.generations or {}
+end
+
 function Outbox:readLatestMetadata(id, generations)
     generations = generations or copyArray(self:generationsFor(id))
     table.sort(generations, descending)
     for _, generation in ipairs(generations) do
-        local metadata = self.load_entry(self:path(id, generation))
-        if validMetadata(metadata, id, generation) then return metadata end
+        local metadata = self:loadedMetadata(id, generation)
+        if metadata then return metadata end
     end
 end
 
@@ -224,8 +354,8 @@ function Outbox:readLatest(id, generations)
     generations = generations or copyArray(self:generationsFor(id))
     table.sort(generations, descending)
     for _, generation in ipairs(generations) do
-        local metadata = self.load_entry(self:path(id, generation))
-        if validMetadata(metadata, id, generation) then
+        local metadata = self:loadedMetadata(id, generation)
+        if metadata then
             local entry = self:attachPayload(metadata)
             if entry then return entry end
         end
@@ -342,8 +472,7 @@ function Outbox:pruneOldGenerations(id, keep_generation)
         else
             kept = kept + 1
             if kept > KEEP_GENERATIONS then
-                self.remove(self:path(id, generation))
-                self:invalidateScan()
+                self:removeFile(self:path(id, generation))
             else
                 table.insert(surviving, generation)
             end
@@ -352,15 +481,15 @@ function Outbox:pruneOldGenerations(id, keep_generation)
 
     local payloads_to_keep = {}
     for _, generation in ipairs(surviving) do
-        local metadata = self.load_entry(self:path(id, generation))
+        local metadata = self:loadedMetadata(id, generation)
         if metadata and type(metadata.payload_generation) == "number" then
             payloads_to_keep[metadata.payload_generation] = true
         end
     end
-    for _, payload_generation in ipairs(copyArray((self:scan().entries[id] or {}).payloads)) do
+    local record = self:scan().entries[id]
+    for _, payload_generation in ipairs(copyArray(record and record.payloads or {})) do
         if not payloads_to_keep[payload_generation] then
-            self.remove(self:payloadPath(id, payload_generation))
-            self:invalidateScan()
+            self:removeFile(self:payloadPath(id, payload_generation))
         end
     end
 end
@@ -375,11 +504,12 @@ function Outbox:publish(content, path)
         return nil, err or "write_failed"
     end
     local renamed, rename_err = self.rename(temporary, path)
-    self:invalidateScan()
     if not renamed then
         self.remove(temporary)
         return nil, rename_err or "rename_failed"
     end
+    local filename = tostring(path):match("([^/]+)$")
+    if filename then self:addIndexedFile(filename, #content) end
     return true
 end
 
@@ -404,6 +534,7 @@ function Outbox:save(entry)
         self.serialize(metadata),
         self:path(entry.id, entry.generation))
     if not saved then return nil, err end
+    self:cacheMetadata(entry.id, entry.generation, metadata)
     self:pruneOldGenerations(entry.id, entry.generation)
     return entry
 end
@@ -577,12 +708,11 @@ function Outbox:removeEntry(id)
     end
     local removed = false
     for _, generation in ipairs(copyArray(record.generations)) do
-        removed = self.remove(self:path(id, generation)) or removed
+        removed = self:removeFile(self:path(id, generation)) or removed
     end
     for _, generation in ipairs(copyArray(record.payloads)) do
-        removed = self.remove(self:payloadPath(id, generation)) or removed
+        removed = self:removeFile(self:payloadPath(id, generation)) or removed
     end
-    self:invalidateScan()
     self:markFinished(id)
     return removed
 end
