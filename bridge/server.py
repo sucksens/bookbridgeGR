@@ -32,7 +32,7 @@ class BridgeHandler(BaseHTTPRequestHandler):
     server_version = f"bookbridgeGR/{SERVER_VERSION}"
     sys_version = ""
     protocol_version = "HTTP/1.1"
-    timeout = 30
+    timeout = 120
 
     def version_string(self):
         return self.server_version

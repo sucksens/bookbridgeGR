@@ -60,7 +60,7 @@ Estado actual: **132/132 en verde**.
 
 ## Rendimiento (v0.9.1, Lotes A y B sin pérdida funcional)
 
-El plugin está en la versión **0.9.1** (el puente sigue en 0.9.0).
+El plugin está en la versión **0.9.2** (el puente sigue en 0.9.0).
 
 - **Persistencia runtime:** `bookbridgegr_runtime.lua` mueve `last_sync`, `last_error`, `last_highlight_sync`, `activity_log` y `catalog_dashboard_cache` fuera de `settings.reader.lua` a dos archivos atómicos (`bookbridgegr_runtime.lua` y `bookbridgegr_dashboard_cache.lua`), con migración única y la misma API `settings.campo` mediante metatabla. `persistSetting` y los cambios de cuenta limpian/escriben el almacén que corresponde.
 - **Estado de sync sin reescrituras vanas:** `bookbridgegr_state.lua` y `bookbridgegr_state_manager.lua` comparan contra la última generación persistida; un `flush()` sin cambios no escribe ni publica generación, mientras las mutaciones directas de tablas y los acks siguen persistiendo antes de confirmar.

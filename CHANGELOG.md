@@ -4,6 +4,16 @@ Todos los cambios relevantes del proyecto. Las versiones siguen el esquema `v0.x
 
 > Nota: hasta **v0.9.1** no existía un archivo `CHANGELOG.md`. El historial anterior se reconstruyó a partir de `PLAN.md`, `docs/entorno-local.md`, los README y las etiquetas del repositorio.
 
+## [v0.9.2] — 2026-12-23
+
+### Plugin de KOReader — corregido
+
+- El dashboard vuelve a resolver `boardSources()` en el proceso principal antes de abrir el subproceso de peticiones agrupadas. Llamar a `Screen`/`Device` desde el proceso hijo hacía fallar la carga del dashboard en dispositivos reales y el plugin la reportaba como pérdida de conexión.
+
+### Puente
+
+- El servidor HTTP amplía su timeout de conexión inactiva a 120 s (mayor que el keep-alive de Cloudflare Tunnel) para evitar cierres prematuros de conexiones reutilizadas.
+
 ## [v0.9.1] — 2026-12-23
 
 ### Plugin de KOReader — Lotes A y B de rendimiento (sin pérdida funcional)

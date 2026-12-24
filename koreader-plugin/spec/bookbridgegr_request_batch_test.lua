@@ -145,10 +145,15 @@ local Delivery = require("bookbridgegr_delivery")
 
 local fetch_calls = 0
 local last_fetch_opts
+local inside_fetch = false
 local function base_fetch(_, _text, fn, opts)
     fetch_calls = fetch_calls + 1
     last_fetch_opts = opts
-    return fn()
+    local previous = inside_fetch
+    inside_fetch = true
+    local a, b, c = fn()
+    inside_fetch = previous
+    return a, b, c
 end
 local function new_catalog(client, fields)
     local catalog = fields or {}
@@ -209,6 +214,20 @@ assertEqual(count(dash_log, "dashboard"), 1, "dashboard body requested once")
 assertEqual(count(dash_log, "discover"), 1, "discover fallback requested once")
 assertEqual(count(dash_log, "books:recently_added"), 1, "one catalog shelf requested once")
 assertEqual(count(dash_log, "names:collections:4"), 1, "one name list requested once")
+
+-- boardSources() reads screen/device state; it must run before the subprocess
+-- fetch boundary so the child never touches Device/Screen.
+local sources_inside_fetch
+local order_catalog = dashboard_catalog(dash_client,
+    { ["recently-added"] = { source = "recently-added" } }, { collections = true })
+function order_catalog:boardSources()
+    sources_inside_fetch = inside_fetch
+    return { ["recently-added"] = { source = "recently-added" } }, { collections = true }
+end
+fetch_calls = 0
+order_catalog:dashboardRoot({ invisible = true })
+assertEqual(sources_inside_fetch, false, "boardSources runs before entering fetch")
+assertEqual(fetch_calls, 1, "ordered dashboard still uses one batch")
 
 -- Per-shelf failure preserves cached books and continues names in the same batch.
 dash_log = {}

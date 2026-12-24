@@ -106,6 +106,11 @@ function CatalogDashboard:dashboardRootFetch(opts)
         return not opts or not opts.is_current or opts.is_current()
     end
     local cached = self:dashboardCache()
+    -- boardSources() reads the screen/device state; it must run in the parent
+    -- process before the subprocess is forked (Screen/Device calls are not
+    -- reliable in the child on real devices).
+    local sources, names = {}, {}
+    if self.boardSources then sources, names = self:boardSources() end
 
     -- Everything one refresh needs (body, shelves, link names) runs inside one
     -- subprocess. Shelf errors stay per-shelf, and snapshot cancellation stops
@@ -118,9 +123,6 @@ function CatalogDashboard:dashboardRootFetch(opts)
         out.body, out.err, out.errbody = body, err, errbody
         if not (body and body.continueReading) then return out end
 
-        local had = cached or {}
-        local sources, names = {}, {}
-        if self.boardSources then sources, names = self:boardSources() end
         local section_unsupported = false
 
         local function fetchSection(config)
