@@ -252,10 +252,14 @@ class BridgeService:
                     file_id = primary.get("id")
                     if book_id is None or file_id is None:
                         continue
-                    if primary.get("folderBased"):
-                        # Audiolibros por carpeta: /content intenta leer un directorio
-                        # y Grimmory responde 500; no aplican al índice de KOReader.
-                        LOG.info("Índice hash: se omite el libro %s por ser una carpeta", book_id)
+                    book_type = str(primary.get("bookType") or "EPUB").upper()
+                    if primary.get("folderBased") or primary.get("isFolderBased") or book_type == "AUDIOBOOK":
+                        # Audiolibros: los de carpeta hacen que /content lea un
+                        # directorio (500), y los de archivo grande pueden no
+                        # respetar Range (descarga completa). KOReader no los
+                        # abre como documentos, así que no entran al índice.
+                        LOG.info("Índice hash: se omite el libro %s (%s) por ser audiolibro o carpeta",
+                                 book_id, book_type)
                         continue
                     try:
                         digest = self.client.partial_md5_content(book_id)

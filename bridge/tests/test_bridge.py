@@ -155,6 +155,7 @@ class BridgeTests(unittest.TestCase):
         self.state.add_book(4, "Carpeta", b"no-es-un-archivo")
         self.state.find_book(4)["primaryFile"]["folderBased"] = True
         self.state.add_book(5, "Roto", b"libro-roto-" * 4000)
+        self.state.add_book(6, "Audio", b"audio-" * 4000, book_type="AUDIOBOOK")
         # La primera lectura por rangos del libro 5 falla siempre tras los reintentos.
         self.state.add_failure("GET", "/api/v1/books/5/content", status=500, times=100)
         self.service.client._sleep = lambda _delay: None
@@ -163,7 +164,8 @@ class BridgeTests(unittest.TestCase):
         result = self.service.match_check({"hashes": [h1, h3]})
         self.assertEqual({m["bookId"] for m in result["matches"]}, {1, 3})
         self.assertEqual(self.store.index_count(), 3)
-        self.assertFalse(any(r[1] == "/api/v1/books/4/content" for r in self.state.requests))
+        for skipped in (4, 6):
+            self.assertFalse(any(r[1] == f"/api/v1/books/{skipped}/content" for r in self.state.requests))
         self.assertTrue(any(r[1] == "/api/v1/books/5/content" for r in self.state.requests))
 
     # ------------------------------------------------------------- progreso
