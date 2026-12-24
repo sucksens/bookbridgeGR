@@ -33,8 +33,8 @@ En **Iniciar sesión** se pide la dirección del puente (`http://bridge:8080` de
 
 ## Estructura
 
-- `bookbridgegr.koplugin/`: el plugin (89 módulos Lua renombrados desde BookOrbit, sprites, traducciones y recursos).
-- `spec/`: 128 especificaciones (LuaJIT, sin busted) y ayudantes.
+- `bookbridgegr.koplugin/`: el plugin (91 módulos Lua renombrados desde BookOrbit, sprites, traducciones y recursos).
+- `spec/`: 132 especificaciones (LuaJIT, sin busted) y ayudantes.
 - `l10n/`: plantilla de traducción y utilidades.
 - `tools/`: generador de sprites.
 - `UPSTREAM.md`: procedencia y cómo traer cambios del proyecto original.
@@ -56,7 +56,17 @@ docker run --rm \
   -w /work bookbridgegr/koreader:dev sh /run-specs.sh
 ```
 
-Estado actual: **128/128 en verde**.
+Estado actual: **132/132 en verde**.
+
+## Rendimiento (Lotes A y B, sin pérdida funcional)
+
+- **Persistencia runtime:** `bookbridgegr_runtime.lua` mueve `last_sync`, `last_error`, `last_highlight_sync`, `activity_log` y `catalog_dashboard_cache` fuera de `settings.reader.lua` a dos archivos atómicos (`bookbridgegr_runtime.lua` y `bookbridgegr_dashboard_cache.lua`), con migración única y la misma API `settings.campo` mediante metatabla. `persistSetting` y los cambios de cuenta limpian/escriben el almacén que corresponde.
+- **Estado de sync sin reescrituras vanas:** `bookbridgegr_state.lua` y `bookbridgegr_state_manager.lua` comparan contra la última generación persistida; un `flush()` sin cambios no escribe ni publica generación, mientras las mutaciones directas de tablas y los acks siguen persistiendo antes de confirmar.
+- **Outbox indexado:** `bookbridgegr_lifecycle_outbox.lua` mantiene listado y metadatos en memoria, actualiza el índice en `publish/acknowledge/prune/removeEntry` y revalida la firma del archivo para detectar corrupción o cambios externos.
+- **Peticiones agrupadas:** `bookbridgegr_request_batch.lua` y `bookbridgegr_api.lua:runBatch/requestBatch` ejecutan en un solo subproceso las peticiones del dashboard (cuerpo + estantes + nombres), búsqueda global (capacidades + autores + series + libros), estanterías, serie paginada y detalle (preferencia de entrega + ficha). Si `fetch` está reemplazado (pruebas/observadores), se conserva el contrato por petición.
+- **Caché de entrega:** `bookbridgeGRApi:getDeliverySettings`/`setDeliverySettings` cachean por cliente/TTL (300 s, clave cuenta+dispositivo) y propagan la caché a través del fork; `Delivery` conserva su semántica y los clientes falsos de las pruebas no cambian.
+
+Pendientes de rendimiento (Lotes C–E del plan): MD5/sesiones SQLite/lotes offline, tablero incremental y cachés LRU, y hashing/índices de anotaciones.
 
 ## Diferencias con el plugin original
 
