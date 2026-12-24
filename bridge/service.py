@@ -11,6 +11,7 @@ import re
 import threading
 import time
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 from .config import SERVER_VERSION, read_plugin_version
@@ -251,6 +252,7 @@ class BridgeService:
                 failures = []
                 seen_hashes = set()
                 skipped_audio = 0
+                candidates = []
                 for book in books:
                     book_id = book.get("id")
                     primary = book.get("primaryFile") or {}
@@ -265,12 +267,28 @@ class BridgeService:
                         # abre como documentos, así que no entran al índice.
                         skipped_audio += 1
                         continue
+                    candidates.append((int(book_id), int(file_id), primary, book_type))
+
+                def hash_book(candidate):
+                    book_id = candidate[0]
                     try:
-                        digest = self.client.partial_md5_content(book_id)
+                        return candidate, self.client.partial_md5_content(book_id), None
                     except NotLinkedError:
                         raise
                     except GrimmoryError as err:
-                        failures.append((int(book_id), err))
+                        return candidate, None, err
+
+                workers = min(8, max(1, int(getattr(self.config, "upstream_concurrency", 4) or 4)))
+                if workers <= 1 or len(candidates) <= 1:
+                    results = [hash_book(candidate) for candidate in candidates]
+                else:
+                    with ThreadPoolExecutor(max_workers=min(workers, len(candidates))) as pool:
+                        results = list(pool.map(hash_book, candidates))
+
+                for candidate, digest, err in results:
+                    book_id, file_id, primary, book_type = candidate
+                    if err is not None:
+                        failures.append((book_id, err))
                         LOG.warning("Índice hash: no se pudo leer el libro %s (%s)", book_id, err.message)
                         continue
                     if digest in seen_hashes:
@@ -278,7 +296,7 @@ class BridgeService:
                         continue
                     seen_hashes.add(digest)
                     entries.append((
-                        digest, int(book_id), int(file_id),
+                        digest, book_id, file_id,
                         primary.get("fileName") or "", primary.get("filePath") or "",
                         book_type,
                     ))
