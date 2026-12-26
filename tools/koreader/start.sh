@@ -29,9 +29,16 @@ x11vnc -display "${DISPLAY}" -forever -shared -nopw -listen 0.0.0.0 -rfbport 590
 websockify --web=/usr/share/novnc 0.0.0.0:6080 localhost:5900 >/dev/null 2>&1 &
 
 echo "KOReader arrancando. Pantalla remota en http://localhost:6080/vnc.html"
-cd "${KO_HOME}"
+
+# /opt/koreader/AppRun (koreader.sh) exporta KO_MULTIUSER=1 y KOReader elige el
+# perfil Desktop: hasWifiToggle=no y turnOffWifi vacío, así que el botón de
+# Wi-Fi no puede apagar el radio. Se lanza reader.lua directamente para que
+# corra como Emulator, con Wi-Fi y suspensión simulados (docs/entorno-local.md).
+unset KO_MULTIUSER APPIMAGE FLATPAK UBUNTU_APPLICATION_ISOLATION
+export LC_ALL=en_US.UTF-8
+cd /opt/koreader/usr/lib/koreader
 while true; do
-    /opt/koreader/AppRun || echo "KOReader terminó con código $?"
+    ./reader.lua || echo "KOReader terminó con código $?"
     echo "Reiniciando KOReader en 2 segundos…"
     sleep 2
 done

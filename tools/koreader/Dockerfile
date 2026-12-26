@@ -3,16 +3,17 @@
 # KOReader oficial (AppImage de Linux, extraída) + Xvfb + x11vnc + noVNC.
 # Se ve y se maneja desde el navegador en http://localhost:6080
 #
-# Por qué el AppImage extraído: al ejecutar AppRun directamente no está definida la
-# variable APPIMAGE (solo la define el runtime del AppImage), así que KOReader arranca
-# con el perfil «Emulator» (frontend/device/sdl/device.lua de KOReader): pantalla de
-# tinta electrónica, interruptor de Wi-Fi simulado y suspensión simulada. Es justo lo
-# que hace falta para probar la lógica de ciclo de vida del plugin.
+# Por qué el AppImage extraído: se lanza reader.lua directamente en lugar de
+# AppRun. AppRun (koreader.sh) exporta KO_MULTIUSER=1 y eso hace que KOReader
+# elija el perfil «Desktop» (hasWifiToggle=no, sin interruptor de Wi-Fi real ni
+# simulado). Sin KO_MULTIUSER y sin APPIMAGE, arranca con el perfil «Emulator»
+# (frontend/device/sdl/device.lua de KOReader): pantalla de tinta electrónica,
+# interruptor de Wi-Fi simulado y suspensión simulada. Es justo lo que hace
+# falta para probar la lógica de ciclo de vida del plugin.
 #
-# Comprobado al construir: perfil Emulator; SDL3 sobre X11; /opt/koreader/AppRun ->
-# usr/bin/koreader -> ../lib/koreader/koreader.sh; luajit en
-# /opt/koreader/usr/lib/koreader/luajit (LuaJIT 2.1); 127/127 especificaciones del
-# plugin original pasan dentro; tamaño 1,09 GB. El log muestra un aviso
+# Comprobado: perfil Emulator; SDL3 sobre X11; luajit en
+# /opt/koreader/usr/lib/koreader/luajit (LuaJIT 2.1); las especificaciones del
+# plugin pasan dentro; tamaño 1,09 GB. El log muestra un aviso
 # «mount: /sys/kernel/debug: permission denied» que no afecta al arranque.
 
 FROM ubuntu:24.04
