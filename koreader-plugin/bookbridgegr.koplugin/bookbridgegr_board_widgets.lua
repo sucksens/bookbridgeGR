@@ -1506,6 +1506,13 @@ W.records = function(ctx, w, hh)
     return pick(variants)
 end
 
+local function wifiState(d)
+    local radio_on = d.wifi_on
+    if radio_on == nil then radio_on = d.connected end
+    if not radio_on then return "off" end
+    return d.connected and "connected" or "no_network"
+end
+
 W.toggles = function(ctx, w, hh)
     local d = ctx.d
     local pad = px(10)
@@ -1530,15 +1537,42 @@ W.toggles = function(ctx, w, hh)
     -- Light opens KOReader's brightness dialog. In the 2x2 grid it takes
     -- Rotate's place, the least used of the five.
     local has_light = d.light ~= nil
-    local items = { { "wifi", _("Wi-Fi"), d.connected, "wifi" } }
+    local wifi_state = wifiState(d)
+    local items = { {
+        wifi_state ~= "off" and "wifi" or "wifi-off",
+        _("Wi-Fi"), wifi_state ~= "off", "wifi", wifi_state,
+    } }
     if has_light then table.insert(items, { "sun", _("Light"), false, "frontlight" }) end
     table.insert(items, { "moon", _("Night"), G_reader_settings:isTrue("night_mode"), "night" })
     if not (has_light and small) then table.insert(items, { "rotate-cw-square", _("Rotate"), false, "rotate" }) end
     table.insert(items, { "refresh-cw", _.pgettext("Action", "Sync"), false, "sync" })
-    local function circleBtn(size, it)
+    local function buttonStyle(it)
+        local state = it[5]
+        if state == "connected" then
+            return { bg = BoardColour.ink(ctx, INK.black), border = 0, icon_col = "white", bold = true }
+        elseif state == "no_network" then
+            -- Radio on while a connection is not up yet (or failed): a
+            -- middle fill between the filled connected state and the white
+            -- outlined off state, still using the Wi-Fi waves.
+            return { bg = INK.g5, border = 0, icon_col = "white", bold = true }
+        elseif state == "off" then
+            return {
+                bg = INK.white, border = math.max(1, px(1.5)), border_col = INK.g5,
+                icon_col = "g5", bold = false, label_col = INK.g5,
+            }
+        end
         local on = it[3]
-        return BoardUI.hit(BoardUI.circle(size, { bg = on and BoardColour.ink(ctx, INK.black) or INK.white, border = on and 0 or math.max(1, px(1.5)) },
-            icon(it[1], math.floor(size * 0.46 + 0.5), { col = on and "white" or "black", sw = 2.25 })), { kind = it[4] })
+        return {
+            bg = on and BoardColour.ink(ctx, INK.black) or INK.white,
+            border = on and 0 or math.max(1, px(1.5)),
+            icon_col = on and "white" or "black",
+            bold = on,
+        }
+    end
+    local function circleBtn(size, it)
+        local style = buttonStyle(it)
+        return BoardUI.hit(BoardUI.circle(size, { bg = style.bg, border = style.border, border_col = style.border_col },
+            icon(it[1], math.floor(size * 0.46 + 0.5), { col = style.icon_col, sw = 2.25 })), { kind = it[4] })
     end
     if small then
         local bd = math.min(math.floor((iw - px(8)) / 2), math.floor((ih - px(8)) / 2))
@@ -1554,10 +1588,11 @@ W.toggles = function(ctx, w, hh)
     local bd = math.min(px(44), ih - lh1(12) - px(6), cw - px(8))
     local cells = {}
     for _i, it in ipairs(items) do
+        local style = buttonStyle(it)
         table.insert(cells, vstack({ w = cw, align = "center" }, {
             circleBtn(bd, it),
             space(nil, px(5)),
-            text(it[2], { s = label_s, b = it[3], w = cw, align = "center" }),
+            text(it[2], { s = label_s, b = style.bold, col = style.label_col, w = cw, align = "center" }),
         }))
     end
     return hstack({ w = w, h = hh }, { space(pad, 1), hstack({}, cells), flex(0) })

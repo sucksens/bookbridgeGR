@@ -173,7 +173,7 @@ function CatalogBoard:boardHeader(d, w, mode, page_name)
     end
     -- Without the server the Offline button says so, and a tap connects. The
     -- header drawn again for the clock keeps the button, which can hold the cursor.
-    local status = BoardUI.statusCluster({ clock = d.clock, connect = not d.online and function(button)
+    local status = BoardUI.statusCluster({ clock = d.clock, wifi_on = d.wifi_on, connected = d.connected, connect = not d.online and function(button)
         if self.board_snapshotting then return button end
         self._board_connect = self._board_connect or self:boardRegion(function() return button end, { kind = "connect" })
         return self._board_connect

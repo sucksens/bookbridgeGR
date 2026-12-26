@@ -653,9 +653,17 @@ function BoardData.build(catalog, context, now)
     d.loading = context.loading == true
     d.unavailable = context.unavailable == true
     d.online = not catalog:showsOffline(context)
-    -- Wi-Fi itself, for the tiles that turn it on and off: connected is not the
-    -- same as the server answering.
+    -- Wi-Fi itself, for the tiles that turn it on and off: active is the
+    -- radio being on, connected is a network being up, and online is the
+    -- server answering. Three distinct states for the toggle button.
     d.connected = NetworkMgr:isConnected()
+    if NetworkMgr.isWifiOn then
+        d.wifi_on = NetworkMgr:isWifiOn() and true or false
+    else
+        -- Compatibility with minimal NetworkMgr stubs/older builds that only
+        -- expose isConnected(); there is no separate radio state to show.
+        d.wifi_on = d.connected
+    end
     d.stale = context.stale == true
     d.display_name = body.displayName or body.username or (catalog.settings and catalog.settings.username)
     d.greeting = BoardData.greeting(d.display_name, now)
@@ -781,7 +789,7 @@ function BoardData.build(catalog, context, now)
     local covers = {}
     for _i, b in ipairs(d.continue_reading) do table.insert(covers, tostring(b.id) .. (b.cover_state or "") .. (b.on_device and "d" or "")) end
     d.fingerprint = table.concat({
-        tostring(body.generatedAt), tostring(body), tostring(d.online), tostring(d.connected), tostring(d.stale), dateKey(now),
+        tostring(body.generatedAt), tostring(body), tostring(d.online), tostring(d.connected), tostring(d.wifi_on), tostring(d.stale), dateKey(now),
         d.light and (d.light.brightness .. "/" .. tostring(d.light.warmth)) or "-",
         d.today_min, d.week_min, d.streak.current, d.counts.device or 0,
         d.word and d.word.word or "-", d.forecast and math.floor(d.forecast.minutes_left) or "-",

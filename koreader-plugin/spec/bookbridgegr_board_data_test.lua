@@ -31,7 +31,11 @@ package.loaded["datetime"] = {
 }
 package.loaded["device"] = { hasFrontlight = function() return false end }
 local connected = true
-package.loaded["ui/network/manager"] = { isConnected = function() return connected end }
+local wifi_on = true
+package.loaded["ui/network/manager"] = {
+    isConnected = function() return connected end,
+    isWifiOn = function() return wifi_on end,
+}
 
 local daily_seconds = {}
 local pace = nil
@@ -156,8 +160,21 @@ offline = false
 assertEqual(BoardData.build(catalog, { dashboard = saved_home, answered_here = true }, now).online, false, "a Home this device answered stays offline until it is loaded again")
 offline = true
 connected = false
-assertEqual(BoardData.build(catalog, { dashboard = saved_home, stale = true }, now).connected, false, "without Wi-Fi the tiles say so")
-offline, connected = false, true
+wifi_on = false
+local wifi_off = BoardData.build(catalog, { dashboard = saved_home, stale = true }, now)
+assertEqual(wifi_off.connected, false, "without Wi-Fi the tiles say so")
+assertEqual(wifi_off.wifi_on, false, "without the radio the Wi-Fi toggle is off")
+
+-- A radio that is on without a network is its own middle state: not the
+-- connected state and not off, and it changes the board fingerprint so the
+-- toggle redraws even though the server is still unreachable.
+connected, wifi_on = false, true
+local wifi_no_network = BoardData.build(catalog, { dashboard = saved_home, stale = true }, now)
+assertEqual(tostring(wifi_no_network.wifi_on) .. "/" .. tostring(wifi_no_network.connected), "true/false",
+    "Wi-Fi on without a network keeps radio and connection apart")
+assertEqual(wifi_no_network.fingerprint ~= wifi_off.fingerprint, true, "radio on redraws the off toggle")
+assertEqual(wifi_no_network.fingerprint ~= online.fingerprint, true, "radio without network redraws the connected toggle")
+offline, connected, wifi_on = false, true, true
 
 -- The forecast divides what is left of the book by the recent daily pace.
 pace = { first_read = now - 21 * DAY, seconds_per_page = 60, total_pages = 300, recent_seconds = 14 * 30 * 60 }

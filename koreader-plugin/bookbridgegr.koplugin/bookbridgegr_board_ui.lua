@@ -739,13 +739,28 @@ end
 -- d.clock; d.connect(button), on a page shown without the server: makes the
 -- Offline button, which stands where the Wi-Fi icon does, the page's own control.
 function BoardUI.statusCluster(d)
-    local wifi_on = require("ui/network/manager"):isWifiOn() and require("ui/network/manager"):isConnected()
+    d = d or {}
+    local NetworkMgr = require("ui/network/manager")
+    local connected = d.connected
+    if connected == nil then connected = NetworkMgr:isConnected() end
+    local wifi_on
+    if d.wifi_on ~= nil then
+        wifi_on = d.wifi_on
+    elseif NetworkMgr.isWifiOn then
+        wifi_on = NetworkMgr:isWifiOn() and true or false
+    else
+        wifi_on = connected
+    end
+    local wifi_icon, wifi_col = "wifi-off", "g4"
+    if wifi_on then
+        if connected then wifi_icon, wifi_col = "wifi", "black" else wifi_icon, wifi_col = "wifi", "g5" end
+    end
     local powerd = require("device"):getPowerDevice()
     local items = {}
     if d.connect then
         table.insert(items, BoardUI.hstack({}, { d.connect(offlineButton()), BoardUI.space(px(3), 1) }))
     else
-        table.insert(items, BoardUI.icon(wifi_on and "wifi" or "wifi-off", px(15), { col = wifi_on and "black" or "g4", sw = 2.25 }))
+        table.insert(items, BoardUI.icon(wifi_icon, px(15), { col = wifi_col, sw = 2.25 }))
     end
     if require("device"):hasBattery() then
         local capacity = powerd:getCapacity() or 0
