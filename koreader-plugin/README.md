@@ -34,7 +34,7 @@ En **Iniciar sesión** se pide la dirección del puente (`http://bridge:8080` de
 ## Estructura
 
 - `bookbridgegr.koplugin/`: el plugin (91 módulos Lua renombrados desde BookOrbit, sprites, traducciones y recursos).
-- `spec/`: 132 especificaciones (LuaJIT, sin busted) y ayudantes.
+- `spec/`: 133 especificaciones (LuaJIT, sin busted) y ayudantes.
 - `l10n/`: plantilla de traducción y utilidades.
 - `tools/`: generador de sprites.
 - `UPSTREAM.md`: procedencia y cómo traer cambios del proyecto original.
@@ -56,11 +56,15 @@ docker run --rm \
   -w /work bookbridgegr/koreader:dev sh /run-specs.sh
 ```
 
-Estado actual: **132/132 en verde**.
+Estado actual: **133/133 en verde**.
+
+## Botón Wi‑Fi de Inicio (v0.9.3)
+
+El botón Wi‑Fi de Acceso rápido en Inicio tiene tres estados visuales: radio encendido con red (círculo relleno con color, icono blanco y etiqueta en negrita), radio encendido sin red (círculo relleno en gris medio, icono blanco y etiqueta en negrita) y radio apagado (círculo blanco delineado, icono `wifi-off` gris y etiqueta atenuada). La acción consulta `NetworkMgr:isWifiOn()` y alterna `toggleWifiOff`/`toggleWifiOn`; `BoardData.build` separa `wifi_on` de `connected` y el clúster de estado superior también refleja los tres estados. En Docker, `tools/koreader/start.sh` arranca KOReader como perfil Emulator (sin `KO_MULTIUSER`) para que el Wi‑Fi simulado se pueda apagar y encender desde noVNC.
 
 ## Rendimiento (v0.9.1, Lotes A y B sin pérdida funcional)
 
-El plugin está en la versión **0.9.2** (el puente sigue en 0.9.0).
+El plugin está en la versión **0.9.3** (el puente sigue en 0.9.0).
 
 - **Persistencia runtime:** `bookbridgegr_runtime.lua` mueve `last_sync`, `last_error`, `last_highlight_sync`, `activity_log` y `catalog_dashboard_cache` fuera de `settings.reader.lua` a dos archivos atómicos (`bookbridgegr_runtime.lua` y `bookbridgegr_dashboard_cache.lua`), con migración única y la misma API `settings.campo` mediante metatabla. `persistSetting` y los cambios de cuenta limpian/escriben el almacén que corresponde.
 - **Estado de sync sin reescrituras vanas:** `bookbridgegr_state.lua` y `bookbridgegr_state_manager.lua` comparan contra la última generación persistida; un `flush()` sin cambios no escribe ni publica generación, mientras las mutaciones directas de tablas y los acks siguen persistiendo antes de confirmar.

@@ -53,7 +53,7 @@ local bookbridgeGRUpdater = require("bookbridgegr_updater")
 local bookbridgeGRWifiSession = require("bookbridgegr_wifi_session")
 
 -- Versión de la bifurcación bookbridgeGR (no la del plugin original de BookOrbit).
-local PLUGIN_VERSION = "0.9.2"
+local PLUGIN_VERSION = "0.9.3"
 
 -- Runtime fields that live in bookbridgegr_runtime's own stores instead of
 -- rewriting KOReader's global settings file on every sync/refresh.

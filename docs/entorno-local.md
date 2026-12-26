@@ -76,7 +76,7 @@ docker compose down -v                  # borrarlo todo y empezar de cero
 | `KO_MULTIUSER` | `Desktop` |
 | **ninguna de las anteriores** | **`Emulator`** |
 
-La variable `APPIMAGE` solo la pone el runtime del AppImage. Si se extrae con `--appimage-extract` y se lanza `AppRun` a mano, no está definida y KOReader arranca como **Emulator**. Ese perfil (líneas 152–167, 462–501):
+La variable `APPIMAGE` solo la pone el runtime del AppImage, pero además el `AppRun`/`koreader.sh` extraído **exporta `KO_MULTIUSER=1`**, así que lanzarlo a mano cae en el perfil `Desktop` (sin interruptor de Wi‑Fi). Para obtener `Emulator` hay que invocar `reader.lua` directamente sin `KO_MULTIUSER` ni `APPIMAGE`; eso es lo que hace `tools/koreader/start.sh`. Ese perfil (líneas 152–167, 462–501):
 
 - se comporta como pantalla de tinta electrónica;
 - tiene **Wi-Fi simulado**: apagarlo o encenderlo desde el menú cambia el ajuste `emulator_fake_wifi_connected` y, dos segundos después, emite `NetworkConnected` o `NetworkDisconnected`;
@@ -92,10 +92,10 @@ El AppImage extraído dentro de un contenedor, con Xvfb (pantalla virtual), x11v
 - El plugin se monta desde el repo: cambiar un archivo Lua y reiniciar KOReader ya está.
 - Reproducible: misma versión de KOReader para cualquier equipo.
 
-Los archivos están en `tools/koreader/` (`Dockerfile` y `start.sh`). **Validada el 2026-12-23**: la imagen construye (1,09 GB) y KOReader arranca dentro con perfil Emulator, SDL sobre X11, noVNC respondiendo en el puerto 6080 y `luajit` en `/opt/koreader/usr/lib/koreader/luajit`. Todos los datos que faltaban por confirmar quedaron comprobados:
+Los archivos están en `tools/koreader/` (`Dockerfile` y `start.sh`). **Validada el 2026-12-23** y **corregida el 2026-12-26** para que arranque de verdad con perfil Emulator: la imagen construye (1,09 GB) y KOReader arranca dentro con perfil Emulator, SDL sobre X11, noVNC respondiendo en el puerto 6080 y `luajit` en `/opt/koreader/usr/lib/koreader/luajit`. Todos los datos que faltaban por confirmar quedaron comprobados:
 
 - los paquetes del `Dockerfile` bastan; el AppImage extrae su propia ruta y sus librerías;
-- `/opt/koreader/AppRun` → `usr/bin/koreader` → `../lib/koreader/koreader.sh`, y el perfil es Emulator (no hay `APPIMAGE` ni otras variables de escritorio);
+- `/opt/koreader/AppRun` → `usr/bin/koreader` → `../lib/koreader/koreader.sh` exporta `KO_MULTIUSER=1` (perfil Desktop), por lo que `start.sh` lanza `/opt/koreader/usr/lib/koreader/reader.lua` directamente con `KO_MULTIUSER` desactivado; el perfil resultante es Emulator y el Wi‑Fi simulado se puede apagar y encender;
 - el arranque deja en el log un aviso `mount: /sys/kernel/debug: permission denied` que no impide nada;
 - `luajit` funciona: las 127 especificaciones del plugin original pasan dentro de la imagen (`sh run-specs.sh` en la copia de referencia);
 - el tamaño es de 1,09 GB.
@@ -244,13 +244,14 @@ Verificado el 2026-12-23:
 | **v0.8.1 — historial y `yearAgo`**: se sembraron 63 sesiones de lectura en Grimmory vía API (historial repartido por 2026, racha de 8 días hasta hoy y libro 3 los días 2025-12-20, 21 y 23); el dashboard devuelve `readingYear` con 64 días activos (hoy 15 min), `yearAgo` con `El brujo del cuervo` (95 min, 3 días, `firstDay=2025-12-20`, `endProgress=41.0`) y racha 8/8 con los 7 días en verde; en KOReader (Inicio y Estadísticas) se ven el destacado, el año de lectura, «Hace un año» y la racha. La corrección usa `size=100` y paginación en `/api/v1/reading-sessions/book/{id}` (Grimmory rechaza `size>100`) | llamadas reales y capturas por noVNC |
 | **v0.9.0 — F6 endurecimiento**: el puente arrancó sobre el volumen existente aplicando la migración automática de `stats_session` (columnas `attempts`/`next_attempt_at`/`last_error`/`last_attempt_at`) sin perder datos; `/healthz` devuelve `ok`, `linked`, `pendingSessions=0`, `deadSessions=0` y `lastBackupAt`; el trabajador creó la copia `bridge-20261223-225314.sqlite3` en `/data/backups` y `python -m bridge.backup verify` dio `OK: ok`; `/plugin/version` y el dashboard respondieron `0.9.0` con los datos previos (racha 8, `yearAgo` 95 min). Reintentos/cola/caché/backups/pruebas de servidor cubiertos por `bridge/tests/test_hardening.py` (20 pruebas) contra la Grimmory falsa con fallos inyectados | `docker compose up -d --build bridge`, `docker compose exec bridge python -m bridge.backup list`, `python -m unittest bridge.tests.test_hardening -v` |
 | **v0.9.1 — Lotes A+B de rendimiento**: almacén runtime atómico + migración, flush de estado sin cambios, índice del outbox, peticiones agrupadas (dashboard/búsqueda/estanterías/serie/detalle) y caché de delivery-settings con TTL; plugin 0.9.1 (puente 0.9.0), **132/132** especificaciones del plugin y **62/62** pruebas del puente. Al reiniciar KOReader en Docker migró en vivo: `settings.reader.lua` pasó de 66 867 a 19 908 B, se crearon `bookbridgegr_runtime.lua` (5 757 B) y `bookbridgegr_dashboard_cache.lua` (35 622 B) y no hubo `crash.log` | `pwsh tools/koreader/run-specs.ps1`, `python -m unittest discover -s bridge/tests`, `docker compose --profile bridge --profile koreader restart koreader` (pendiente validación en teléfono antes de v0.10.0) |
+| **v0.9.3 — Wi‑Fi de tres estados y perfil Emulator en Docker**: botón Wi‑Fi de Inicio con estados conectado (relleno), radio encendido sin red (gris) y apagado (`wifi-off`); `BoardData` separa `wifi_on` de `connected` y la acción alterna `toggleWifiOff`/`toggleWifiOn`. `tools/koreader/start.sh` lanza `reader.lua` sin `KO_MULTIUSER` (que `AppRun`/`koreader.sh` exportaba y hacía caer en Desktop, sin Wi‑Fi), por lo que el contenedor arranca en perfil Emulator. En noVNC se validó apagar el Wi‑Fi (pasa a `wifi-off` y «Sin conexión») y volver a encenderlo; **133/133** especificaciones del plugin y **66/66** pruebas del puente | `tools/koreader/run-specs.ps1`, `python -m unittest discover -s bridge/tests`, clic en el botón Wi‑Fi desde noVNC |
 
 Sin comprobar todavía:
 
 - La navegación del catálogo desde la interfaz gráfica de KOReader en noVNC (raíz, listas, ficha, miniaturas y descarga se validaron por HTTP contra el puente y Grimmory; falta verlo en la UI).
 - Que Grimmory ignore las carpetas `*.sdr` que crea KOReader junto a los libros.
 - Reglas de acceso con usuarios no administradores, umbrales del límite de tasa, rango admitido de `personal_rating`.
-- El perfil Emulator en funcionamiento interactivo: menú de red (Wi-Fi simulado) y suspensión.
+- La suspensión simulada del perfil Emulator desde la UI (el Wi‑Fi simulado ya se validó en Inicio en v0.9.3).
 
 ## 10. Cómo probar la sincronización a mano (F2–F5)
 
@@ -260,7 +261,7 @@ Con el stack levantado:
 docker compose --profile bridge --profile koreader up -d --build
 ```
 
-Si acabas de actualizar el puente o el plugin, reconstruye el puente y reinicia KOReader (`docker compose --profile bridge --profile koreader restart koreader`) para que cargue el plugin 0.9.1 (el puente sigue en 0.9.0). Para que el tablero use tu zona horaria, pon `TZ=America/Mexico_City` (o la tuya) en `.env`; para que el QR del login abra Grimmory desde el teléfono, ajusta `GRIMMORY_PUBLIC_URL` en `.env`.
+Si acabas de actualizar el puente o el plugin, reconstruye el puente y reinicia KOReader (`docker compose --profile bridge --profile koreader restart koreader`) para que cargue el plugin 0.9.3 (el puente sigue en 0.9.0). Para que el tablero use tu zona horaria, pon `TZ=America/Mexico_City` (o la tuya) en `.env`; para que el QR del login abra Grimmory desde el teléfono, ajusta `GRIMMORY_PUBLIC_URL` en `.env`.
 
 | Quién | Dónde | Credenciales |
 |---|---|---|

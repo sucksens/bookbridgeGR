@@ -4,6 +4,19 @@ Todos los cambios relevantes del proyecto. Las versiones siguen el esquema `v0.x
 
 > Nota: hasta **v0.9.1** no existía un archivo `CHANGELOG.md`. El historial anterior se reconstruyó a partir de `PLAN.md`, `docs/entorno-local.md`, los README y las etiquetas del repositorio.
 
+## [v0.9.3] — 2026-12-26
+
+### Plugin de KOReader — botón Wi‑Fi de tres estados
+
+- El botón de Wi‑Fi de Acceso rápido en Inicio distingue tres estados: radio encendido con red (círculo relleno con color, icono blanco y etiqueta en negrita), radio encendido sin red (círculo relleno en gris medio, icono blanco y etiqueta en negrita) y radio apagado (círculo blanco delineado, icono `wifi-off` gris y etiqueta atenuada).
+- Los datos del tablero separan `wifi_on` (`NetworkMgr:isWifiOn`) de `connected` (`NetworkMgr:isConnected`) y ambos entran en su huella; el clúster de estado superior también muestra los tres estados. El toque usa `toggleWifiOff` o `toggleWifiOn` según el radio esté encendido o apagado.
+- Pruebas: **133/133** especificaciones del plugin (nuevas pruebas de los tres estilos, del estado sin red y del apagado/encendido en `boardToggleWifi`) y **66/66** pruebas del puente.
+
+### Entorno de pruebas KOReader en Docker
+
+- `tools/koreader/start.sh` lanza `reader.lua` directamente sin `KO_MULTIUSER` (que `AppRun`/`koreader.sh` exportaba y hacía arrancar el perfil Desktop, sin interruptor de Wi‑Fi). El contenedor arranca ahora con perfil Emulator, con Wi‑Fi y suspensión simulados, y el botón Wi‑Fi de Inicio apaga y vuelve a encender el radio desde noVNC.
+- Validado en KOReader Docker/VNC: al pulsar Wi‑Fi el botón pasa a `wifi-off` y aparece «Sin conexión»; al pulsarlo de nuevo vuelve al estado conectado.
+
 ## [v0.9.2] — 2026-12-23
 
 ### Plugin de KOReader — corregido
